@@ -1,0 +1,67 @@
+# Call Control examples
+
+Control live phone calls from your own server with [Ringhouse](https://ringhouse.app). Your server hears what happens on a call, and sends back what to do next: speak, ask for a key press, ring your team, or bring in an AI.
+
+There are four small apps, each written in **TypeScript** and in **Rust**:
+
+| App | What it does | What it shows |
+|---|---|---|
+| `outbound-reminders` | Calls customers about an appointment. They press 1 to confirm, or 2 to talk to someone | Placing calls, key presses, ringing a group, recording, cost, a backup server |
+| `support-line` | Answers customers, greets them by name, and finds someone to help | Incoming calls, menus, waiting messages, trying one person and then a group |
+| `ai-assistant` | An AI talks to callers, and passes them to a person when asked | An AI described in code, with its voice, knowledge and tools; handing over; what to do when nobody is free |
+| `delivery-dispatch` | Connects a customer with their rider, brings in a supervisor, then asks for a rating | Outside phones, several people on one call, removing someone, keeping the customer on |
+
+## Before you start
+
+You need a Ringhouse workspace with Call Control turned on, and a phone number in it.
+
+1. Copy `.env.example` to `.env` and fill it in.
+2. Ringhouse has to reach your computer. A tunnel gives it a public address, for example:
+
+   ```sh
+   cloudflared tunnel --url http://localhost:3000
+   ```
+
+   Put the `https://` address it prints in `.env` as `PUBLIC_URL`.
+3. For `support-line` and `ai-assistant`, open your number's call flow in Ringhouse, add a **Call Control** step, give it the same address, and publish.
+
+`outbound-reminders` and `delivery-dispatch` call the phones in your `.env` as soon as they start. Calls are billed as usual.
+
+## Run one
+
+TypeScript, with Node.js 22.18 or newer:
+
+```sh
+cd typescript
+npm install
+npm run outbound-reminders
+```
+
+Rust:
+
+```sh
+cd rust
+cargo run -p outbound-reminders
+```
+
+## How it works
+
+Each app reads from top to bottom, like the call itself:
+
+```ts
+await call.answer();
+const { keys } = await call.gather({ prompt: { text: "Press 1 to talk to someone." } });
+if (keys === "1") await call.ring({ to: [team] });
+```
+
+The `ringhouse` folder makes that work. It is short, and yours to copy:
+
+- It sends each command, then waits for the event that says the command is over.
+- It checks that every event really came from Ringhouse, with the [Standard Webhooks](https://www.standardwebhooks.com) library.
+- It ignores an event it has already heard, since Ringhouse sends one again if your server was slow to answer.
+
+## Before you use this for real
+
+- **Live calls are kept in memory.** If you restart the server, it forgets the calls it was on. Save what you need in a database, or put it in `metadata`, which comes back with every event.
+- **Send a command within 30 seconds** of the last one ending, or Ringhouse decides your server is gone.
+- **A backup server starts the call's flow again,** because it has not heard the earlier events.

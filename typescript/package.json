@@ -1,0 +1,20 @@
+{
+  "name": "call-control-examples",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "outbound-reminders": "node --env-file=../.env outbound-reminders/index.ts",
+    "support-line": "node --env-file=../.env support-line/index.ts",
+    "ai-assistant": "node --env-file=../.env ai-assistant/index.ts",
+    "delivery-dispatch": "node --env-file=../.env delivery-dispatch/index.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "standardwebhooks": "^1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,118 @@
+// Everything the demos share: sending commands, and hearing what happens on a call.
+import { createServer, type IncomingMessage } from "node:http";
+import { text } from "node:stream/consumers";
+import { Webhook } from "standardwebhooks";
+import { Call, CallEnded } from "./call.ts";
+import type { CallEvent, PlaceCall, Recipient } from "./types.ts";
+
+const API = process.env.RINGHOUSE_API_URL ?? "https://api.ringhouse.app";
+const PORT = Number(process.env.PORT ?? 3000);
+
+/** A setting from your .env file. */
+export function setting(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Set ${name} in your .env file`);
+  return value;
+}
+
+/** Send a request to Ringhouse. */
+export async function api<Answer>(
+  method: "GET" | "POST",
+  path: string,
+  body?: object,
+): Promise<Answer> {
+  const response = await fetch(API + path, {
+    method,
+    headers: {
+      authorization: `Bearer ${setting("RINGHOUSE_API_KEY")}`,
+      "content-type": "application/json",
+    },
+    body: body && JSON.stringify(body),
+  });
+  const answer = await response.text();
+  if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${answer}`);
+  return (answer ? JSON.parse(answer) : undefined) as Answer;
+}
+
+/** Call someone from your number. `serve` hears how it goes. */
+export function placeCall(call: PlaceCall): Promise<{ callId: string }> {
+  return api("POST", "/v1/calls", {
+    from: setting("RINGHOUSE_NUMBER"),
+    controlUrl: setting("PUBLIC_URL"),
+    ...call,
+  });
+}
+
+type Page<Item> = { data: Item[] };
+
+/** A teammate, as someone to ring. */
+export async function teammate(email: string): Promise<Recipient> {
+  const { data } = await api<Page<{ id: string; email: string }>>("GET", "/v1/users");
+  const user = data.find((user) => user.email === email);
+  if (!user) throw new Error(`No teammate has the email ${email}`);
+  return { userId: user.id };
+}
+
+/** A group of teammates, as someone to ring. */
+export async function group(name: string): Promise<Recipient> {
+  const { data } = await api<Page<{ id: string; name: string }>>("GET", "/v1/member-groups");
+  const group = data.find((group) => group.name === name);
+  if (!group) throw new Error(`No group is called ${name}`);
+  return { memberGroupId: group.id };
+}
+
+/** Listen for calls. `onCall` runs once for each one, and `onEvent` hears everything. */
+export async function serve(
+  onCall: (call: Call) => Promise<void>,
+  onEvent: (event: CallEvent) => void = () => {},
+): Promise<void> {
+  const { signingSecret } = await api<{ signingSecret: string }>(
+    "GET",
+    "/v1/call-control/signing-secret",
+  );
+  const webhook = new Webhook(signingSecret);
+  const calls = new Map<string, Call>();
+
+  function hear(event: CallEvent) {
+    console.log(event.callId.slice(0, 8), event.type, "reason" in event ? event.reason : "");
+    onEvent(event);
+    // These two come after the call is over.
+    if (event.type === "call.recording.completed" || event.type === "call.cost") return;
+
+    let call = calls.get(event.callId);
+    if (!call) {
+      call = new Call(event);
+      calls.set(call.id, call);
+      run(onCall, call);
+    }
+    call.hear(event);
+    if (event.type === "call.ended") calls.delete(call.id);
+  }
+
+  const server = createServer(async (request, response) => {
+    const event = await verify(webhook, request);
+    // Answer before doing anything: a slow answer looks like a server that is down.
+    response.writeHead(event ? 200 : 401).end();
+    if (event) hear(event);
+  });
+  await new Promise<void>((ready) => server.listen(PORT, ready));
+  console.log(`Listening on port ${PORT}`);
+}
+
+/** The event in this request, or null if Ringhouse did not send it. */
+async function verify(webhook: Webhook, request: IncomingMessage): Promise<CallEvent | null> {
+  try {
+    const headers = request.headers as Record<string, string>;
+    return webhook.verify(await text(request), headers) as CallEvent;
+  } catch {
+    return null;
+  }
+}
+
+async function run(onCall: (call: Call) => Promise<void>, call: Call) {
+  try {
+    await onCall(call);
+  } catch (error) {
+    if (!(error instanceof CallEnded)) console.error(error);
+  }
+}
