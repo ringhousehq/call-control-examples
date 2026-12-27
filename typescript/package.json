@@ -7,14 +7,17 @@
     "outbound-reminders": "node --env-file=../.env outbound-reminders/index.ts",
     "support-line": "node --env-file=../.env support-line/index.ts",
     "ai-assistant": "node --env-file=../.env ai-assistant/index.ts",
+    "stream-audio": "node --env-file=../.env stream-audio/index.ts",
     "delivery-dispatch": "node --env-file=../.env delivery-dispatch/index.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
-    "standardwebhooks": "^1.4.2"
+    "standardwebhooks": "^1.4.2",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.2",
     "typescript": "^5.9.0"
   }
 }

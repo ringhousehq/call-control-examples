@@ -2,7 +2,7 @@
 
 Control live phone calls from your own server with [Ringhouse](https://ringhouse.app). Your server hears what happens on a call, and sends back what to do next: speak, ask for a key press, ring your team, or bring in an AI.
 
-There are four small apps, each written in **TypeScript** and in **Rust**:
+There are five small apps, written in **TypeScript** and in **Rust** (`stream-audio` is only in TypeScript for now):
 
 | App | What it does | What it shows |
 |---|---|---|
@@ -10,6 +10,7 @@ There are four small apps, each written in **TypeScript** and in **Rust**:
 | `support-line` | Answers customers, greets them by name, and finds someone to help | Incoming calls, menus, waiting messages, trying one person and then a group |
 | `ai-assistant` | An AI talks to callers, and passes them to a person when asked | An AI described in code, with its voice, knowledge and tools; handing over; what to do when nobody is free |
 | `delivery-dispatch` | Connects a customer with their rider, brings in a supervisor, then asks for a rating | Outside phones, several people on one call, removing someone, keeping the customer on |
+| `stream-audio` | Streams a sound file to the caller, piece by piece, and saves what they say | Sending and hearing a call's live sound, key presses during it, stopping it early |
 
 ## Before you start
 
@@ -23,7 +24,7 @@ You need a Ringhouse workspace with Call Control turned on, and a phone number i
    ```
 
    Put the `https://` address it prints in `.env` as `PUBLIC_URL`.
-3. For `support-line` and `ai-assistant`, open your number's call flow in Ringhouse, add a **Call Control** step, give it the same address, and publish.
+3. For `support-line`, `ai-assistant` and `stream-audio`, open your number's call flow in Ringhouse, add a **Call Control** step, give it the same address, and publish.
 
 `outbound-reminders` and `delivery-dispatch` call the phones in your `.env` as soon as they start. Calls are billed as usual.
 
@@ -43,6 +44,18 @@ Rust:
 cd rust
 cargo run -p outbound-reminders
 ```
+
+## Live sound
+
+`stream-audio` sends a file so that you can try it, but the sound can come from anywhere: a radio show, a microphone, or speech your own software makes. For a finished recording, `call.play` is simpler.
+
+Sound goes both ways in the format phones use: G.711 μ-law, 8,000 bytes a second. To hear a file of your own, convert it first:
+
+```sh
+ffmpeg -i song.mp3 -ar 8000 -ac 1 -c:a pcm_mulaw typescript/stream-audio/sound.wav
+```
+
+What the caller said is saved next to it, as `caller-<call id>.wav`. Tell people before you record them.
 
 ## How it works
 

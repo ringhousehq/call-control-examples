@@ -2,7 +2,9 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { text } from "node:stream/consumers";
 import { Webhook } from "standardwebhooks";
+import { WebSocketServer } from "ws";
 import { Call, CallEnded } from "./call.ts";
+import { SoundStream } from "./stream.ts";
 import type { CallEvent, PlaceCall, Recipient } from "./types.ts";
 
 const API = process.env.RINGHOUSE_API_URL ?? "https://api.ringhouse.app";
@@ -95,17 +97,39 @@ export async function serve(
     response.writeHead(event ? 200 : 401).end();
     if (event) hear(event);
   });
+
+  // Ringhouse opens a socket here for each `call.stream`.
+  const sockets = new WebSocketServer({
+    server,
+    verifyClient: ({ req }: { req: IncomingMessage }) => isSigned(webhook, "", req),
+  });
+  sockets.on("connection", (socket) => {
+    socket.on("error", (error) => console.error("stream:", error.message));
+    // The first message says which call it is.
+    socket.once("message", (data) => {
+      const call = calls.get(JSON.parse(data.toString()).start?.callId);
+      if (call) call.opened(new SoundStream(socket));
+      else socket.close();
+    });
+  });
+
   await new Promise<void>((ready) => server.listen(PORT, ready));
   console.log(`Listening on port ${PORT}`);
 }
 
 /** The event in this request, or null if Ringhouse did not send it. */
 async function verify(webhook: Webhook, request: IncomingMessage): Promise<CallEvent | null> {
+  const body = await text(request);
+  return isSigned(webhook, body, request) ? JSON.parse(body) : null;
+}
+
+function isSigned(webhook: Webhook, body: string, request: IncomingMessage): boolean {
   try {
     const headers = request.headers as Record<string, string>;
-    return webhook.verify(await text(request), headers) as CallEvent;
+    webhook.verify(body, headers, { jsonParse: false });
+    return true;
   } catch {
-    return null;
+    return false;
   }
 }
 

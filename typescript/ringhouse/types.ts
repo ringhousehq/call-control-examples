@@ -107,6 +107,7 @@ export type CallEvent =
   | Ended<"gather", { keys: string }>
   | Ended<"ring">
   | Ended<"ai", { transferTo: { name: string; to: Recipient[] } | null }>
+  | Ended<"stream">
   | Ended<"hang_up">;
 
 /** The event with this type. */
