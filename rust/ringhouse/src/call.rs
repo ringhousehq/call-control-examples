@@ -28,11 +28,10 @@ impl std::error::Error for CallEnded {}
 pub struct Call {
     pub id: String,
     pub direction: Direction,
-    /// Who is calling. None on a call you placed.
-    pub from: Option<String>,
-    /// Your number that they called. None on a call you placed.
-    pub to: Option<String>,
-    /// Who `from` is. None when your team has not saved them.
+    /// Your number on a call you placed, the person's on one they made. `to` is the other.
+    pub from: String,
+    pub to: String,
+    /// Who is calling. None when your team has not saved them, or you placed the call.
     pub contact: Option<Contact>,
     /// What you gave `place_call`.
     pub metadata: Value,
@@ -40,7 +39,6 @@ pub struct Call {
     /// Every event so far that someone can wait for, each under an id that only it has.
     events: HashMap<String, EventKind>,
     last_sequence: i64,
-    answered_ring_id: String,
 }
 
 impl Call {
@@ -48,21 +46,16 @@ impl Call {
         let mut call = Self {
             id: first.call_id.clone(),
             direction: first.direction,
-            from: None,
-            to: None,
+            from: first.from.clone(),
+            to: first.to.clone(),
             contact: None,
             metadata: first.metadata.clone(),
             incoming_events,
             events: HashMap::new(),
             last_sequence: 0,
-            answered_ring_id: String::new(),
         };
         match &first.kind {
-            EventKind::Incoming { from, to, contact } => {
-                call.from = Some(from.clone());
-                call.to = Some(to.clone());
-                call.contact = contact.clone();
-            }
+            EventKind::Incoming { contact } => call.contact = contact.clone(),
             EventKind::Ringing => {}
             // A backup server that takes over midway never hears of the answer.
             _ => call.keep(ANSWERED, EventKind::Answered),
@@ -95,14 +88,7 @@ impl Call {
     }
 
     pub async fn ring(&mut self, options: Value) -> Result<CommandEnded> {
-        let mut ended = self.command("ring", options).await?;
-        if ended.reason == EndReason::Answered
-            && let EventKind::Joined { participant_id } =
-                self.wait(&joined_after(&ended.command_id)).await?
-        {
-            ended.participant_id = Some(participant_id);
-        }
-        Ok(ended)
+        self.command("ring", options).await
     }
 
     pub async fn ai(&mut self, options: Value) -> Result<CommandEnded> {
@@ -133,7 +119,7 @@ impl Call {
         let path = format!("participants/{participant_id}/remove");
         match self.post(&path, json!({})).await {
             // They hung up first.
-            Err(e) if api::is_not_found(&e) => Ok(()),
+            Err(e) if api::has_code(&e, "not_found") => Ok(()),
             answer => answer.map(|_| ()),
         }
     }
@@ -151,7 +137,11 @@ impl Call {
     }
 
     async fn post(&self, path: &str, body: Value) -> Result<Value> {
-        api::post(&format!("/v1/calls/{}/{path}", self.id), body).await
+        match api::post(&format!("/v1/calls/{}/{path}", self.id), body).await {
+            // They hung up just before we asked.
+            Err(e) if api::has_code(&e, "call_ended") => bail!(CallEnded),
+            answer => answer,
+        }
     }
 
     /// The event with this id, whether it has come already or not.
@@ -179,13 +169,8 @@ impl Call {
             EventKind::Answered => self.keep(ANSWERED, kind),
             EventKind::CommandEnded(ended) => {
                 let id = ended.command_id.clone();
-                if ended.reason == EndReason::Answered {
-                    self.answered_ring_id = id.clone();
-                }
                 self.keep(&id, kind);
             }
-            // Phones are rung for one ring at a time, so this is who answered the last one.
-            EventKind::Joined { .. } => self.keep(&joined_after(&self.answered_ring_id), kind),
             // If the whole call is over, nothing more comes, and that tells whoever waits.
             EventKind::Left {
                 participant_id,
@@ -198,9 +183,4 @@ impl Call {
     fn keep(&mut self, id: &str, event: EventKind) {
         self.events.insert(id.to_string(), event);
     }
-}
-
-/// The id we keep a `participant.joined` under: the ring they answered.
-fn joined_after(ring_id: &str) -> String {
-    format!("joined after {ring_id}")
 }

@@ -32,9 +32,12 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-pub fn is_not_found(e: &anyhow::Error) -> bool {
-    e.downcast_ref::<Refused>()
-        .is_some_and(|refused| refused.status == StatusCode::NOT_FOUND)
+/// Whether Ringhouse refused with this code, such as `call_ended`.
+pub fn has_code(e: &anyhow::Error, code: &str) -> bool {
+    e.downcast_ref::<Refused>().is_some_and(|refused| {
+        let answer = serde_json::from_str::<Value>(&refused.answer).unwrap_or_default();
+        answer["error"]["code"] == code
+    })
 }
 
 /// A setting from your .env file.

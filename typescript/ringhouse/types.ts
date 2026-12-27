@@ -83,6 +83,8 @@ type EventOf<Type extends string, Fields = {}> = {
   type: Type;
   callId: string;
   direction: "inbound" | "outbound";
+  from: string;
+  to: string;
   /** Counts up from 1 within a call. */
   sequence: number;
   metadata?: Record<string, unknown>;
@@ -95,7 +97,7 @@ type Ended<Name extends string, Reason extends string, Fields = {}> = EventOf<
 >;
 
 export type CallEvent =
-  | EventOf<"call.incoming", { from: string; to: string; contact: Nullable<Contact> }>
+  | EventOf<"call.incoming", { contact: Nullable<Contact> }>
   | EventOf<"call.ringing">
   | EventOf<"call.answered">
   | EventOf<"participant.joined", { participantId: string }>
@@ -106,7 +108,12 @@ export type CallEvent =
   | Ended<"say", "finished">
   | Ended<"play", "finished">
   | Ended<"gather", "finished" | "timed_out" | "invalid", { keys: string }>
-  | Ended<"ring", "answered" | "no_answer" | "declined" | "nobody_available">
+  | Ended<
+      "ring",
+      "answered" | "no_answer" | "declined" | "nobody_available",
+      /** Whoever answered, now talking to the person on the call. */
+      { participantId: Nullable<string> }
+    >
   | Ended<
       "ai",
       "finished" | "transfer_requested",

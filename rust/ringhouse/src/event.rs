@@ -10,6 +10,8 @@ pub struct Event {
     pub kind: EventKind,
     pub call_id: String,
     pub direction: Direction,
+    pub from: String,
+    pub to: String,
     /// Counts up from 1 within a call.
     pub sequence: i64,
     /// What you gave `place_call`.
@@ -28,11 +30,7 @@ pub enum Direction {
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 pub enum EventKind {
     #[serde(rename = "call.incoming")]
-    Incoming {
-        from: String,
-        to: String,
-        contact: Option<Contact>,
-    },
+    Incoming { contact: Option<Contact> },
     #[serde(rename = "call.ringing")]
     Ringing,
     #[serde(rename = "call.answered")]

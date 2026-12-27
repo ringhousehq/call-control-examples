@@ -20,11 +20,12 @@ export function setting(name: string): string {
 
 /** Ringhouse refused a request. */
 export class ApiError extends Error {
-  readonly status: number;
+  /** Such as `call_ended`. Branch on this, not on the message. */
+  readonly code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, code?: string) {
     super(message);
-    this.status = status;
+    this.code = code;
   }
 }
 
@@ -45,9 +46,18 @@ export async function api<Answer>(
   });
   const answer = await response.text();
   if (!response.ok) {
-    throw new ApiError(`${method} ${path}: ${response.status} ${answer}`, response.status);
+    throw new ApiError(`${method} ${path}: ${response.status} ${answer}`, readErrorCode(answer));
   }
   return (answer ? JSON.parse(answer) : undefined) as Answer;
+}
+
+function readErrorCode(answer: string): string | undefined {
+  try {
+    return JSON.parse(answer).error.code;
+  } catch {
+    // Something on the way answered, and not Ringhouse.
+    return undefined;
+  }
 }
 
 /** Call someone from your number. `serve` hears how it goes. */

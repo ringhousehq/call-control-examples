@@ -75,7 +75,7 @@ async fn find_someone(mut call: Call, on_duty: Value, team: Value) -> Result<()>
         }))
         .await?;
     let number = match gathered.keys.as_str() {
-        "" => call.from.as_deref().unwrap_or("unknown"),
+        "" => &call.from,
         keys => keys,
     };
     println!("Call back {number}");
