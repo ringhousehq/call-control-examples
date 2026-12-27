@@ -29,7 +29,7 @@ async fn deliver(mut call: Call) -> Result<()> {
         .unwrap_or("120".to_string())
         .parse()?;
     if !call
-        .left_within(Duration::from_secs(supervisor_after))
+        .left_within(&rider, Duration::from_secs(supervisor_after))
         .await?
     {
         hand_over(&mut call, &rider).await?;
@@ -55,22 +55,14 @@ async fn add(call: &mut Call, number: &str) -> Result<Option<String>> {
     let ring = call
         .ring(json!({ "to": [{ "number": number }], "whenTheyLeave": "continue" }))
         .await?;
-    if ring.reason != "answered" {
-        return Ok(None);
-    }
-    Ok(Some(call.joined().await?))
+    Ok(ring.participant_id)
 }
 
-/// Bring in the supervisor, and let the rider get back on the road.
-async fn hand_over(call: &mut Call, rider: &String) -> Result<()> {
-    let supervisor = add(call, &setting("SUPERVISOR_NUMBER")?).await?;
-    if supervisor.is_some() {
-        // The rider may have hung up by now.
-        if call.participants().await?.contains(rider) {
-            call.remove(rider).await?;
-        }
-        call.left().await?;
-    }
-    // Whoever is still talking to the customer.
-    call.left().await
+/// Bring in the supervisor, let the rider get back on the road, and wait until the customer is alone.
+async fn hand_over(call: &mut Call, rider: &str) -> Result<()> {
+    let Some(supervisor) = add(call, &setting("SUPERVISOR_NUMBER")?).await? else {
+        return call.left(rider).await;
+    };
+    call.remove(rider).await?;
+    call.left(&supervisor).await
 }

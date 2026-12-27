@@ -1,6 +1,7 @@
 // Connect a customer with their rider, bring in a supervisor if it takes long, then ask for a rating.
 import type { Call } from "../ringhouse/call.ts";
 import { placeCall, serve, setting } from "../ringhouse/index.ts";
+import type { Nullable } from "../ringhouse/types.ts";
 
 const SUPERVISOR_AFTER_SECONDS = Number(process.env.SUPERVISOR_AFTER_SECONDS ?? 120);
 
@@ -15,7 +16,7 @@ async function deliver(call: Call) {
     return;
   }
 
-  const riderLeft = await call.waitFor("participant.left", { seconds: SUPERVISOR_AFTER_SECONDS });
+  const riderLeft = await call.leftWithin(rider, SUPERVISOR_AFTER_SECONDS);
   if (!riderLeft) await handOver(call, rider);
 
   const { keys } = await call.gather({
@@ -29,23 +30,17 @@ async function deliver(call: Call) {
 }
 
 /** Ring someone into the call. When they leave, the customer stays on with us. */
-async function add(call: Call, number: string): Promise<string | undefined> {
-  const { reason } = await call.ring({ to: [{ number }], whenTheyLeave: "continue" });
-  if (reason !== "answered") return;
-  return (await call.waitFor("participant.joined"))?.participantId;
+async function add(call: Call, number: string): Promise<Nullable<string>> {
+  const { participantId } = await call.ring({ to: [{ number }], whenTheyLeave: "continue" });
+  return participantId;
 }
 
-/** Bring in the supervisor, and let the rider get back on the road. */
+/** Bring in the supervisor, let the rider get back on the road, and wait until the customer is alone. */
 async function handOver(call: Call, rider: string) {
   const supervisor = await add(call, setting("SUPERVISOR_NUMBER"));
-  if (supervisor) {
-    const onTheCall = await call.participants();
-    // The rider may have hung up by now.
-    if (onTheCall.some((person) => person.participantId === rider)) await call.remove(rider);
-    await call.waitFor("participant.left");
-  }
-  // Whoever is still talking to the customer.
-  await call.waitFor("participant.left");
+  if (!supervisor) return call.left(rider);
+  await call.remove(rider);
+  await call.left(supervisor);
 }
 
 await serve(deliver);

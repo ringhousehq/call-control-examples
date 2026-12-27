@@ -1,7 +1,7 @@
 //! An AI, described here in full, talks to callers and passes them to a person when they ask for one.
 
 use anyhow::Result;
-use ringhouse::{Call, group, serve, setting};
+use ringhouse::{Call, EndReason, group, serve, setting};
 use serde_json::{Value, json};
 
 #[tokio::main]
@@ -34,18 +34,18 @@ async fn assist(mut call: Call, team: Value) -> Result<()> {
                 "agent": agent,
             }))
             .await?;
-        if ai.reason == "finished" {
+        if ai.reason == EndReason::Finished {
             break;
         }
 
         // They asked for a person, or the AI could not be reached.
         let to = ai.transfer_to.map_or(json!([team]), |person| person.to);
         let ring = call.ring(json!({ "to": to, "ringSeconds": 20 })).await?;
-        if ring.reason == "answered" {
+        if ring.reason == EndReason::Answered {
             return Ok(());
         }
 
-        if ai.reason == "failed" {
+        if ai.reason == EndReason::Failed {
             call.say("Sorry, nobody can take your call right now. Please try again later.")
                 .await?;
             break;

@@ -1,7 +1,7 @@
 //! Answer customers who call in: greet them by name, offer a menu, and find someone to help.
 
 use anyhow::Result;
-use ringhouse::{Call, group, serve, setting, teammate};
+use ringhouse::{Call, EndReason, group, serve, setting, teammate};
 use serde_json::{Value, json};
 
 #[tokio::main]
@@ -54,7 +54,7 @@ async fn find_someone(mut call: Call, on_duty: Value, team: Value) -> Result<()>
     let first = call
         .ring(json!({ "to": [on_duty], "ringSeconds": 15, "waitingAudio": waiting }))
         .await?;
-    if first.reason == "answered" {
+    if first.reason == EndReason::Answered {
         return Ok(());
     }
 
@@ -62,7 +62,7 @@ async fn find_someone(mut call: Call, on_duty: Value, team: Value) -> Result<()>
     let everyone = call
         .ring(json!({ "to": [team], "ringSeconds": 30, "waitingAudio": waiting }))
         .await?;
-    if everyone.reason == "answered" {
+    if everyone.reason == EndReason::Answered {
         return Ok(());
     }
 

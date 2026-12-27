@@ -7,5 +7,5 @@ mod server;
 
 pub use api::{group, place_call, setting, teammate};
 pub use call::Call;
-pub use event::{Contact, Event, EventKind};
+pub use event::{Contact, Direction, EndReason, Event, EventKind};
 pub use server::serve;

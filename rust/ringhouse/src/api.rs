@@ -2,15 +2,40 @@
 
 use std::env;
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use reqwest::{Client, Method};
+use reqwest::{Client, Method, StatusCode};
 use serde_json::{Value, json};
 
-static CLIENT: LazyLock<Client> = LazyLock::new(Client::new);
+static CLIENT: LazyLock<Client> = LazyLock::new(|| {
+    let client = Client::builder().timeout(Duration::from_secs(10));
+    client.build().expect("a plain client")
+});
 static LOAD_ENV_FILE: LazyLock<()> = LazyLock::new(|| {
     dotenvy::dotenv().ok();
 });
+
+/// Ringhouse refused a request.
+#[derive(Debug)]
+struct Refused {
+    status: StatusCode,
+    request: String,
+    answer: String,
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {} {}", self.request, self.status, self.answer)
+    }
+}
+
+impl std::error::Error for Refused {}
+
+pub fn is_not_found(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<Refused>()
+        .is_some_and(|refused| refused.status == StatusCode::NOT_FOUND)
+}
 
 /// A setting from your .env file.
 pub fn setting(name: &str) -> Result<String> {
@@ -41,7 +66,11 @@ async fn send(method: Method, path: &str, body: Option<Value>) -> Result<Value> 
     let status = response.status();
     let answer = response.text().await?;
     if !status.is_success() {
-        bail!("{method} {path}: {status} {answer}");
+        bail!(Refused {
+            status,
+            request: format!("{method} {path}"),
+            answer,
+        });
     }
     if answer.is_empty() {
         return Ok(Value::Null);

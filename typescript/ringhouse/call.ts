@@ -1,85 +1,56 @@
-// One live call: each command waits until it is over, then gives you its ended event.
-import { api, setting } from "./index.ts";
-import type { SoundStream } from "./stream.ts";
+// One live call. Each command waits until it is over, then gives you its ended event.
+import { setTimeout as sleep } from "node:timers/promises";
+import { CallEnded, EventsById } from "./events.ts";
+import { ApiError, api } from "./index.ts";
+import { expectStream, type SoundStream } from "./stream.ts";
 import type {
   Ai,
   CallEvent,
   Contact,
   EventNamed,
   Gather,
-  Participant,
+  Nullable,
   Ring,
   Sound,
 } from "./types.ts";
 
-/** Stops a demo when the call is over, wherever it had got to. */
-export class CallEnded extends Error {}
+type CommandName = "say" | "play" | "gather" | "ring" | "ai" | "stream" | "hang_up";
 
-type Waiter = {
-  wants: (event: CallEvent) => boolean;
-  resolve: (event: CallEvent | null) => void;
-  reject: (error: Error) => void;
-};
+const ANSWERED = "call.answered";
+/** The id we keep a `participant.joined` under: the ring they answered. */
+const joinedAfter = (ringId: string) => `joined after ${ringId}`;
 
 export class Call {
   readonly id: string;
-  /** What you gave `placeCall`. */
+  readonly direction: "inbound" | "outbound";
+  /** Who is calling. Null on a call you placed. */
+  readonly from: Nullable<string> = null;
+  /** Your number that they called. Null on a call you placed. */
+  readonly to: Nullable<string> = null;
+  /** Who `from` is. Null when your team has not saved them. */
+  readonly contact: Nullable<Contact> = null;
+  /** What you gave `placeCall`. Empty on an incoming call. */
   readonly metadata: Record<string, unknown>;
-  /** Who is calling, on an incoming call. */
-  readonly from?: string;
-  /** Set when your team has them saved. */
-  readonly contact?: Contact;
 
-  /** From the start, on a backup server that takes over midway. */
-  private isAnswered: boolean;
+  private events = new EventsById();
   private lastSequence = 0;
-  private unread: CallEvent[] = [];
-  private waiting = new Set<Waiter>();
-  private isEnded = false;
-  private onStream?: (sound: SoundStream) => Promise<void>;
+  private answeredRingId = "";
 
   constructor(first: CallEvent) {
     this.id = first.callId;
+    this.direction = first.direction;
     this.metadata = first.metadata ?? {};
-    this.isAnswered = first.type !== "call.incoming" && first.type !== "call.ringing";
     if (first.type === "call.incoming") {
       this.from = first.from;
-      this.contact = first.contact ?? undefined;
+      this.to = first.to;
+      this.contact = first.contact;
+    } else if (first.type !== "call.ringing") {
+      // A backup server that takes over midway never hears of the answer.
+      this.events.add(ANSWERED, first);
     }
   }
 
-  say = (text: string) => this.command("say", { text });
-  play = (sound: Sound) => this.command("play", sound);
-  gather = (options: Gather) => this.command("gather", options);
-  ring = (options: Ring) => this.command("ring", options);
-  ai = (options: Ai) => this.command("ai", options);
-  hangUp = () => this.command("hang_up", {});
-
-  /**
-   * Send and hear the call's live sound yourself until `onStream` is done, and get what it returned.
-   * Undefined if the stream could not be opened, or was lost.
-   */
-  async stream<Result>(
-    onStream: (sound: SoundStream) => Promise<Result>,
-  ): Promise<Result | undefined> {
-    let result: Result | undefined;
-    this.onStream = async (sound) => {
-      try {
-        result = await onStream(sound);
-      } finally {
-        sound.stop();
-      }
-    };
-    await this.command("stream", { url: setting("PUBLIC_URL").replace(/^http/, "ws") });
-    return result;
-  }
-
-  /** Ringhouse opened the stream we asked for. */
-  opened(sound: SoundStream): void {
-    this.onStream?.(sound).catch(console.error);
-  }
-
-  /** Pick up an incoming call. */
+  /** Pick up an incoming call, and wait until the line is connected. Before that, nothing can be played. */
   async answer(): Promise<void> {
     await this.post("answer");
     await this.answered();
@@ -87,80 +58,108 @@ export class Call {
 
   /** Wait until they pick up. */
   async answered(): Promise<void> {
-    if (!this.isAnswered) await this.waitFor("call.answered");
-    this.isAnswered = true;
+    await this.events.wait(ANSWERED);
   }
 
-  async participants(): Promise<Participant[]> {
-    const list = await api<{ participants: Participant[] }>(
-      "GET",
-      `/v1/calls/${this.id}/participants`,
+  say = (text: string) => this.command("say", { text });
+  play = (sound: Sound) => this.command("play", sound);
+  gather = (options: Gather) => this.command("gather", options);
+  ai = (options: Ai) => this.command("ai", options);
+  hangUp = () => this.command("hang_up", {});
+
+  /** `participantId` is whoever answered, now talking to the person on the call. Null when nobody did. */
+  async ring(
+    options: Ring,
+  ): Promise<EventNamed<"ring.ended"> & { participantId: Nullable<string> }> {
+    const ended = await this.command("ring", options);
+    if (ended.reason !== "answered") return { ...ended, participantId: null };
+    const { participantId } = await this.events.wait<EventNamed<"participant.joined">>(
+      joinedAfter(ended.commandId),
     );
-    return list.participants;
+    return { ...ended, participantId };
+  }
+
+  /** Wait until this person, whom you rang, has left. */
+  async left(participantId: string): Promise<void> {
+    await this.events.wait(participantId);
+  }
+
+  /** Whether this person leaves within so many seconds. */
+  leftWithin(participantId: string, seconds: number): Promise<boolean> {
+    return Promise.race([
+      this.left(participantId).then(() => true),
+      sleep(seconds * 1000, false, { ref: false }),
+    ]);
   }
 
   /** Hang up on one person you rang; the others go on talking. */
-  remove(participantId: string): Promise<void> {
-    return this.post(`participants/${participantId}/remove`);
+  async remove(participantId: string): Promise<void> {
+    try {
+      await this.post(`participants/${participantId}/remove`);
+    } catch (error) {
+      // They hung up first.
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+    }
   }
 
-  /** The next event of this type, or null if it does not come within `seconds`. */
-  waitFor<Type extends CallEvent["type"]>(
-    type: Type,
-    { seconds }: { seconds?: number } = {},
-  ): Promise<EventNamed<Type> | null> {
-    const next = this.next((event) => event.type === type, seconds);
-    return next as Promise<EventNamed<Type> | null>;
-  }
-
-  private async command<
-    Name extends "say" | "play" | "gather" | "ring" | "ai" | "stream" | "hang_up",
-  >(
-    name: Name,
-    options: object,
-  ): Promise<EventNamed<`${Name}.ended`>> {
-    const { commandId } = await this.post<{ commandId: string }>(name, options);
-    const ended = await this.next(
-      (event) => "commandId" in event && event.commandId === commandId,
-    );
-    if (ended && "reason" in ended && ended.reason === "call_ended") throw new CallEnded();
-    return ended as EventNamed<`${Name}.ended`>;
-  }
-
-  private async post<Answer = void>(path: string, body?: object): Promise<Answer> {
-    if (this.isEnded) throw new CallEnded();
-    return api<Answer>("POST", `/v1/calls/${this.id}/${path}`, body);
-  }
-
-  private async next(wants: Waiter["wants"], seconds?: number): Promise<CallEvent | null> {
-    const already = this.unread.findIndex(wants);
-    if (already >= 0) return this.unread.splice(already, 1)[0];
-    if (this.isEnded) throw new CallEnded();
-    return new Promise((resolve, reject) => {
-      const waiter = { wants, resolve, reject };
-      this.waiting.add(waiter);
-      if (seconds)
-        setTimeout(() => this.waiting.delete(waiter) && resolve(null), seconds * 1000);
+  /**
+   * Send and hear the call's live sound yourself, until `onStream` is done.
+   * If the stream is lost or the call ends, `onStream` should return too.
+   */
+  async stream(
+    onStream: (sound: SoundStream) => Promise<void>,
+  ): Promise<EventNamed<"stream.ended">> {
+    let handled: Promise<void> | undefined;
+    const { url, forget } = expectStream((sound) => {
+      handled = onStream(sound).finally(() => sound.stop());
+      // Its errors are thrown below. Without this, Node would stop the program first.
+      handled.catch(() => {});
     });
+    try {
+      return await this.command("stream", { url });
+    } finally {
+      forget();
+      await handled;
+    }
   }
 
-  /** Hand an event to whoever waits for it, or keep it until someone asks. */
+  /** Keep an event for whoever waits for it, now or later. */
   hear(event: CallEvent): void {
     // Ringhouse sends an event again if we were slow to answer.
     if (event.sequence <= this.lastSequence) return;
     this.lastSequence = event.sequence;
 
-    if (event.type === "call.ended") {
-      this.isEnded = true;
-      for (const waiter of this.waiting) waiter.reject(new CallEnded());
-      return;
+    if ("commandId" in event) this.events.add(event.commandId, event);
+    switch (event.type) {
+      case "call.answered":
+        return this.events.add(ANSWERED, event);
+      case "ring.ended":
+        if (event.reason === "answered") this.answeredRingId = event.commandId;
+        return;
+      case "participant.joined":
+        // Phones are rung for one ring at a time, so this is who answered the last one.
+        return this.events.add(joinedAfter(this.answeredRingId), event);
+      case "participant.left":
+        // If the whole call is over, `call.ended` comes next and tells whoever waits.
+        if (event.reason !== "call_ended") this.events.add(event.participantId, event);
+        return;
+      case "call.ended":
+        return this.events.end();
     }
-    for (const waiter of this.waiting) {
-      if (!waiter.wants(event)) continue;
-      this.waiting.delete(waiter);
-      waiter.resolve(event);
-      return;
-    }
-    this.unread.push(event);
+  }
+
+  private async command<Name extends CommandName>(
+    name: Name,
+    options: object,
+  ): Promise<EventNamed<`${Name}.ended`>> {
+    const { commandId } = await this.post<{ commandId: string }>(name, options);
+    type Ended = EventNamed<`${Name}.ended`> & { reason: string };
+    const ended = await this.events.wait<Ended>(commandId);
+    if (ended.reason === "call_ended") throw new CallEnded();
+    return ended;
+  }
+
+  private post<Answer = void>(path: string, body?: object): Promise<Answer> {
+    return api<Answer>("POST", `/v1/calls/${this.id}/${path}`, body);
   }
 }

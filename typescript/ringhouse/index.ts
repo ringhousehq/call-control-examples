@@ -3,9 +3,10 @@ import { createServer, type IncomingMessage } from "node:http";
 import { text } from "node:stream/consumers";
 import { Webhook } from "standardwebhooks";
 import { WebSocketServer } from "ws";
-import { Call, CallEnded } from "./call.ts";
-import { SoundStream } from "./stream.ts";
-import type { CallEvent, PlaceCall, Recipient } from "./types.ts";
+import { Call } from "./call.ts";
+import { CallEnded } from "./events.ts";
+import { streamOpened } from "./stream.ts";
+import type { CallEvent, Nullable, PlaceCall, Recipient } from "./types.ts";
 
 const API = process.env.RINGHOUSE_API_URL ?? "https://api.ringhouse.app";
 const PORT = Number(process.env.PORT ?? 3000);
@@ -15,6 +16,16 @@ export function setting(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Set ${name} in your .env file`);
   return value;
+}
+
+/** Ringhouse refused a request. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
 /** Send a request to Ringhouse. */
@@ -30,9 +41,12 @@ export async function api<Answer>(
       "content-type": "application/json",
     },
     body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
   });
   const answer = await response.text();
-  if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${answer}`);
+  if (!response.ok) {
+    throw new ApiError(`${method} ${path}: ${response.status} ${answer}`, response.status);
+  }
   return (answer ? JSON.parse(answer) : undefined) as Answer;
 }
 
@@ -83,6 +97,8 @@ export async function serve(
 
     let call = calls.get(event.callId);
     if (!call) {
+      // Sent again, or for a call from before we started.
+      if (event.type === "call.ended") return;
       call = new Call(event);
       calls.set(call.id, call);
       run(onCall, call);
@@ -103,22 +119,14 @@ export async function serve(
     server,
     verifyClient: ({ req }: { req: IncomingMessage }) => isSigned(webhook, "", req),
   });
-  sockets.on("connection", (socket) => {
-    socket.on("error", (error) => console.error("stream:", error.message));
-    // The first message says which call it is.
-    socket.once("message", (data) => {
-      const call = calls.get(JSON.parse(data.toString()).start?.callId);
-      if (call) call.opened(new SoundStream(socket));
-      else socket.close();
-    });
-  });
+  sockets.on("connection", (socket, request) => streamOpened(socket, request.url ?? ""));
 
   await new Promise<void>((ready) => server.listen(PORT, ready));
   console.log(`Listening on port ${PORT}`);
 }
 
 /** The event in this request, or null if Ringhouse did not send it. */
-async function verify(webhook: Webhook, request: IncomingMessage): Promise<CallEvent | null> {
+async function verify(webhook: Webhook, request: IncomingMessage): Promise<Nullable<CallEvent>> {
   const body = await text(request);
   return isSigned(webhook, body, request) ? JSON.parse(body) : null;
 }
@@ -137,6 +145,6 @@ async function run(onCall: (call: Call) => Promise<void>, call: Call) {
   try {
     await onCall(call);
   } catch (error) {
-    if (!(error instanceof CallEnded)) console.error(error);
+    if (!(error instanceof CallEnded)) console.error(call.id.slice(0, 8), error);
   }
 }

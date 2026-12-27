@@ -73,7 +73,8 @@ where
         _ => {
             let call = calls.entry(event.call_id.clone()).or_insert_with(|| {
                 let (sender, events) = mpsc::unbounded_channel();
-                tokio::spawn(run(on_call(Call::new(&event, events))));
+                let call_id = event.call_id.clone();
+                tokio::spawn(run(call_id, on_call(Call::new(&event, events))));
                 sender
             });
             // Refused only when the flow is already done.
@@ -82,10 +83,10 @@ where
     }
 }
 
-async fn run(flow: impl Future<Output = Result<()>>) {
+async fn run(call_id: String, flow: impl Future<Output = Result<()>>) {
     if let Err(e) = flow.await
         && !e.is::<CallEnded>()
     {
-        eprintln!("{e:#}");
+        eprintln!("{} {e:#}", &call_id[..8]);
     }
 }

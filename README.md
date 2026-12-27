@@ -71,6 +71,7 @@ The `ringhouse` folder makes that work. It is short, and yours to copy:
 
 - It sends each command, then waits for the event that says the command is over.
 - It checks that every event really came from Ringhouse, with the [Standard Webhooks](https://www.standardwebhooks.com) library.
+- It waits for one exact event: this command ending, or this person leaving. Events that come early are kept until you ask.
 - It ignores an event it has already heard, since Ringhouse sends one again if your server was slow to answer.
 
 ## Before you use this for real

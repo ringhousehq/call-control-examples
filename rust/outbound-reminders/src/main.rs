@@ -1,7 +1,7 @@
 //! Call customers about their appointments. They press 1 to confirm, or 2 to talk to someone.
 
 use anyhow::Result;
-use ringhouse::{Call, Event, EventKind, group, place_call, serve, setting};
+use ringhouse::{Call, EndReason, Event, EventKind, group, place_call, serve, setting};
 use serde_json::{Value, json};
 
 struct Appointment {
@@ -81,7 +81,7 @@ async fn remind(mut call: Call, team: Value) -> Result<()> {
                 }))
                 .await?;
             // They are talking now, and the call ends when our teammate hangs up.
-            if ring.reason == "answered" {
+            if ring.reason == EndReason::Answered {
                 return Ok(());
             }
             call.say("Sorry, nobody is free. We will call you back. Goodbye.")

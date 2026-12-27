@@ -9,11 +9,19 @@ pub struct Event {
     #[serde(flatten)]
     pub kind: EventKind,
     pub call_id: String,
+    pub direction: Direction,
     /// Counts up from 1 within a call.
     pub sequence: i64,
     /// What you gave `place_call`.
     #[serde(default)]
     pub metadata: Value,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Direction {
+    Inbound,
+    Outbound,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -22,6 +30,7 @@ pub enum EventKind {
     #[serde(rename = "call.incoming")]
     Incoming {
         from: String,
+        to: String,
         contact: Option<Contact>,
     },
     #[serde(rename = "call.ringing")]
@@ -31,7 +40,10 @@ pub enum EventKind {
     #[serde(rename = "participant.joined")]
     Joined { participant_id: String },
     #[serde(rename = "participant.left")]
-    Left { participant_id: String },
+    Left {
+        participant_id: String,
+        reason: String,
+    },
     #[serde(rename = "call.ended")]
     Ended { reason: String },
     #[serde(rename = "call.recording.completed")]
@@ -57,12 +69,37 @@ pub enum EventKind {
 #[serde(rename_all = "camelCase")]
 pub struct CommandEnded {
     pub command_id: String,
-    pub reason: String,
+    pub reason: EndReason,
     /// What they pressed, after a `gather`.
     #[serde(default)]
     pub keys: String,
     /// Who they asked the AI for. None when anyone will do.
     pub transfer_to: Option<TransferTo>,
+    /// Who answered, after a `ring`. They are talking to the person on the call.
+    pub participant_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EndReason {
+    Finished,
+    Interrupted,
+    Failed,
+    CallEnded,
+    /// No key came in time.
+    TimedOut,
+    /// What they pressed was still wrong on the last try.
+    Invalid,
+    Answered,
+    NoAnswer,
+    Declined,
+    /// Everyone is offline, so no phone rang.
+    NobodyAvailable,
+    /// They asked the AI for a person.
+    TransferRequested,
+    /// Something newer than this program.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Deserialize)]

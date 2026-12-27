@@ -1,5 +1,7 @@
 // What you send to Ringhouse, and what it sends you. Only the parts the demos use.
 
+export type Nullable<T> = T | null;
+
 /** Anything a person can hear: words we speak, a file on your server, or a sound you uploaded. */
 export type Sound = { text: string } | { audioUrl: string } | { soundId: string };
 
@@ -76,7 +78,6 @@ export type PlaceCall = {
 };
 
 export type Contact = { firstName: string; lastName: string };
-export type Participant = { participantId: string };
 
 type EventOf<Type extends string, Fields = {}> = {
   type: Type;
@@ -88,13 +89,13 @@ type EventOf<Type extends string, Fields = {}> = {
 } & Fields;
 
 /** Sent when a command is over. */
-type Ended<Name extends string, Fields = {}> = EventOf<
+type Ended<Name extends string, Reason extends string, Fields = {}> = EventOf<
   `${Name}.ended`,
-  { commandId: string; reason: string } & Fields
+  { commandId: string; reason: Reason | "interrupted" | "failed" | "call_ended" } & Fields
 >;
 
 export type CallEvent =
-  | EventOf<"call.incoming", { from: string; to: string; contact: Contact | null }>
+  | EventOf<"call.incoming", { from: string; to: string; contact: Nullable<Contact> }>
   | EventOf<"call.ringing">
   | EventOf<"call.answered">
   | EventOf<"participant.joined", { participantId: string }>
@@ -102,13 +103,17 @@ export type CallEvent =
   | EventOf<"call.ended", { reason: string }>
   | EventOf<"call.recording.completed", { url: string }>
   | EventOf<"call.cost", { currency: string; total: string }>
-  | Ended<"say">
-  | Ended<"play">
-  | Ended<"gather", { keys: string }>
-  | Ended<"ring">
-  | Ended<"ai", { transferTo: { name: string; to: Recipient[] } | null }>
-  | Ended<"stream">
-  | Ended<"hang_up">;
+  | Ended<"say", "finished">
+  | Ended<"play", "finished">
+  | Ended<"gather", "finished" | "timed_out" | "invalid", { keys: string }>
+  | Ended<"ring", "answered" | "no_answer" | "declined" | "nobody_available">
+  | Ended<
+      "ai",
+      "finished" | "transfer_requested",
+      { transferTo: Nullable<{ name: string; to: Recipient[] }> }
+    >
+  | Ended<"stream", "finished">
+  | Ended<"hang_up", "finished">;
 
 /** The event with this type. */
 export type EventNamed<Type extends CallEvent["type"]> = Extract<CallEvent, { type: Type }>;

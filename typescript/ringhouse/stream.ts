@@ -1,5 +1,34 @@
-// A call's live sound, both ways. Pieces of sound are base64, in the format phones use: G.711 μ-law, 8,000 bytes a second.
+// A call's live sound, both ways, in the format phones use: G.711 μ-law.
+import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
+import { setting } from "./index.ts";
+
+export const BYTES_PER_MS = 8;
+
+type OnOpen = (sound: SoundStream) => void;
+
+/** The streams we asked for, by the id we put in the address of each. */
+const expected = new Map<string, OnOpen>();
+
+/** An address for one new stream, so that we know which one it is when it opens. */
+export function expectStream(onOpen: OnOpen): { url: string; forget: () => void } {
+  const id = randomUUID();
+  expected.set(id, onOpen);
+  const url = new URL(setting("PUBLIC_URL").replace(/^http/, "ws"));
+  url.searchParams.set("stream", id);
+  return { url: url.href, forget: () => expected.delete(id) };
+}
+
+/** Ringhouse opened the stream with this address. */
+export function streamOpened(socket: WebSocket, path: string): void {
+  socket.on("error", (error) => console.error("stream:", error.message));
+  const id = new URL(path, "ws://any").searchParams.get("stream") ?? "";
+  const onOpen = expected.get(id);
+  // Each address opens once.
+  expected.delete(id);
+  if (onOpen) onOpen(new SoundStream(socket));
+  else socket.close();
+}
 
 type FromRinghouse =
   | { event: "media"; media: { payload: string } }
@@ -10,7 +39,7 @@ type FromRinghouse =
 
 export class SoundStream {
   /** Set these to hear the person on the call. */
-  onSound = (_sound: string) => {};
+  onSound = (_sound: Buffer) => {};
   onKey = (_key: string) => {};
   onClose = () => {};
 
@@ -28,9 +57,13 @@ export class SoundStream {
     });
   }
 
+  get isOpen(): boolean {
+    return this.socket.readyState === this.socket.OPEN;
+  }
+
   /** Play this after everything you sent before it. */
-  play(sound: string): void {
-    this.send({ event: "media", media: { payload: sound } });
+  play(sound: Buffer): void {
+    this.send({ event: "media", media: { payload: sound.toString("base64") } });
   }
 
   /** Stop playing, and forget what has not been played. */
@@ -41,7 +74,7 @@ export class SoundStream {
 
   /** Wait until they have heard everything you sent. False if it was cut off. */
   async played(): Promise<boolean> {
-    if (this.socket.readyState !== this.socket.OPEN) return false;
+    if (!this.isOpen) return false;
     const name = String(++this.marks);
     return new Promise((resolve) => {
       this.waiting.set(name, resolve);
@@ -57,7 +90,7 @@ export class SoundStream {
   private hear(message: FromRinghouse): void {
     switch (message.event) {
       case "media":
-        return this.onSound(message.media.payload);
+        return this.onSound(Buffer.from(message.media.payload, "base64"));
       case "dtmf":
         return this.onKey(message.dtmf.digit);
       case "mark":
@@ -75,6 +108,6 @@ export class SoundStream {
   }
 
   private send(message: object): void {
-    if (this.socket.readyState === this.socket.OPEN) this.socket.send(JSON.stringify(message));
+    if (this.isOpen) this.socket.send(JSON.stringify(message));
   }
 }
