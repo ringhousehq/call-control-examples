@@ -92,6 +92,9 @@ export async function serve(
   onCall: (call: Call) => Promise<void>,
   onEvent: (event: CallEvent) => void = () => {},
 ): Promise<void> {
+  // A command that fails before you wait for it must not stop everyone else's calls.
+  process.on("unhandledRejection", (error) => logError("unhandled", error));
+
   const { signingSecret } = await api<{ signingSecret: string }>(
     "GET",
     "/v1/call-control/signing-secret",
@@ -99,29 +102,39 @@ export async function serve(
   const webhook = new Webhook(signingSecret);
   const calls = new Map<string, Call>();
 
-  function hear(event: CallEvent) {
-    console.log(event.callId.slice(0, 8), event.type, "reason" in event ? event.reason : "");
-    onEvent(event);
-    // These two come after the call is over.
-    if (event.type === "call.recording.completed" || event.type === "call.cost") return;
-
-    let call = calls.get(event.callId);
-    if (!call) {
-      // Sent again, or for a call from before we started.
-      if (event.type === "call.ended") return;
-      call = new Call(event);
-      calls.set(call.id, call);
-      run(onCall, call);
+  /** Give an event to its call. We keep a call from its first event until `call.ended`. */
+  function passOn(event: CallEvent) {
+    const call = calls.get(event.callId);
+    switch (event.type) {
+      case "call.ended":
+        // Whoever still waits for something on this call is told it is over.
+        call?.hear(event);
+        calls.delete(event.callId);
+        return;
+      // These come after the call is over.
+      case "call.recording.completed":
+      case "call.cost":
+        return;
+      default:
+        (call ?? start(event)).hear(event);
     }
-    call.hear(event);
-    if (event.type === "call.ended") calls.delete(call.id);
+  }
+
+  function start(first: CallEvent): Call {
+    const call = new Call(first);
+    calls.set(call.id, call);
+    run(onCall, call);
+    return call;
   }
 
   const server = createServer(async (request, response) => {
     const event = await verify(webhook, request);
     // Answer before doing anything: a slow answer looks like a server that is down.
     response.writeHead(event ? 200 : 401).end();
-    if (event) hear(event);
+    if (!event) return;
+    console.log(event.callId.slice(0, 8), event.type, "reason" in event ? event.reason : "");
+    passOn(event);
+    onEvent(event);
   });
 
   // Ringhouse opens a socket here for each `call.stream`.
@@ -137,7 +150,8 @@ export async function serve(
 
 /** The event in this request, or null if Ringhouse did not send it. */
 async function verify(webhook: Webhook, request: IncomingMessage): Promise<Nullable<CallEvent>> {
-  const body = await text(request);
+  // Someone who drops halfway sent nothing we can use.
+  const body = await text(request).catch(() => "");
   return isSigned(webhook, body, request) ? JSON.parse(body) : null;
 }
 
@@ -155,6 +169,11 @@ async function run(onCall: (call: Call) => Promise<void>, call: Call) {
   try {
     await onCall(call);
   } catch (error) {
-    if (!(error instanceof CallEnded)) console.error(call.id.slice(0, 8), error);
+    logError(call.id.slice(0, 8), error);
   }
+}
+
+/** A call that ended is not an error. */
+function logError(where: string, error: unknown) {
+  if (!(error instanceof CallEnded)) console.error(where, error);
 }

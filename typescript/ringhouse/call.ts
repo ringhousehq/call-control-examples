@@ -2,7 +2,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { CallEnded, EventsById } from "./events.ts";
 import { ApiError, api } from "./index.ts";
-import { expectStream, type SoundStream } from "./stream.ts";
+import { type CallStream, expectStream } from "./stream.ts";
 import type {
   Ai,
   CallEvent,
@@ -92,18 +92,19 @@ export class Call {
    * If the stream is lost or the call ends, `onStream` should return too.
    */
   async stream(
-    onStream: (sound: SoundStream) => Promise<void>,
+    onStream: (stream: CallStream) => Promise<void>,
   ): Promise<EventNamed<"stream.ended">> {
     let handled: Promise<void> | undefined;
-    const { url, forget } = expectStream((sound) => {
-      handled = onStream(sound).finally(() => sound.stop());
+    const { url, close } = expectStream((stream) => {
+      handled = onStream(stream).finally(() => stream.stop());
       // Its errors are thrown below. Without this, Node would stop the program first.
       handled.catch(() => {});
     });
     try {
       return await this.command("stream", { url });
     } finally {
-      forget();
+      // Also when the line dropped without a word, so `onClose` always runs.
+      close();
       await handled;
     }
   }

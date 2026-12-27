@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Call } from "../ringhouse/call.ts";
 import { serve } from "../ringhouse/index.ts";
-import { BYTES_PER_MS, type SoundStream } from "../ringhouse/stream.ts";
+import { BYTES_PER_MS, type CallStream } from "../ringhouse/stream.ts";
 import { fromWav, toWav } from "./wav.ts";
 
 const PIECE_MS = 100;
@@ -15,30 +15,30 @@ const sound = fromWav(await readFile(new URL("sound.wav", import.meta.url)));
 
 async function onCall(call: Call) {
   await call.answer();
-  await call.stream((caller) => playAndListen(caller, call.id));
+  await call.stream((stream) => playAndListen(stream, call.id));
   await call.say("Thank you for listening. Goodbye.");
   await call.hangUp();
 }
 
-async function playAndListen(caller: SoundStream, callId: string) {
+async function playAndListen(stream: CallStream, callId: string) {
   const heard: Buffer[] = [];
-  caller.onSound = (piece) => heard.push(piece);
+  stream.onSound = (piece) => heard.push(piece);
 
   let keyPressed = false;
-  caller.onKey = () => {
+  stream.onKey = () => {
     keyPressed = true;
-    caller.clear();
+    stream.clear();
   };
 
   const startedAt = Date.now();
   const pieceBytes = PIECE_MS * BYTES_PER_MS;
-  for (let at = 0; caller.isOpen && !keyPressed && at < sound.length; at += pieceBytes) {
-    caller.play(sound.subarray(at, at + pieceBytes));
+  for (let at = 0; stream.isOpen && !keyPressed && at < sound.length; at += pieceBytes) {
+    stream.play(sound.subarray(at, at + pieceBytes));
     const nextAt = startedAt + (at + pieceBytes) / BYTES_PER_MS - AHEAD_MS;
     await sleep(Math.max(0, nextAt - Date.now()));
   }
   // The last pieces are sent, but not heard yet.
-  if (!keyPressed) await caller.played();
+  if (!keyPressed) await stream.played();
 
   const file = new URL(`caller-${callId}.wav`, import.meta.url);
   await writeFile(file, toWav(Buffer.concat(heard)));

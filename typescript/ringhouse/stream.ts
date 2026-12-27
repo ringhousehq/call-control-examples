@@ -5,18 +5,25 @@ import { setting } from "./index.ts";
 
 export const BYTES_PER_MS = 8;
 
-type OnOpen = (sound: SoundStream) => void;
-
 /** The streams we asked for, by the id we put in the address of each. */
-const expected = new Map<string, OnOpen>();
+const expected = new Map<string, (socket: WebSocket) => void>();
 
-/** An address for one new stream, so that we know which one it is when it opens. */
-export function expectStream(onOpen: OnOpen): { url: string; forget: () => void } {
+/** An address for one new stream, so that we know which one it is when it opens. Always `close` it. */
+export function expectStream(onOpen: (stream: CallStream) => void) {
   const id = randomUUID();
-  expected.set(id, onOpen);
+  let socket: WebSocket | undefined;
+  expected.set(id, (opened) => {
+    socket = opened;
+    onOpen(new CallStream(opened));
+  });
+
   const url = new URL(setting("PUBLIC_URL").replace(/^http/, "ws"));
   url.searchParams.set("stream", id);
-  return { url: url.href, forget: () => expected.delete(id) };
+  const close = () => {
+    expected.delete(id);
+    socket?.close();
+  };
+  return { url: url.href, close };
 }
 
 /** Ringhouse opened the stream with this address. */
@@ -26,7 +33,7 @@ export function streamOpened(socket: WebSocket, path: string): void {
   const onOpen = expected.get(id);
   // Each address opens once.
   expected.delete(id);
-  if (onOpen) onOpen(new SoundStream(socket));
+  if (onOpen) onOpen(socket);
   else socket.close();
 }
 
@@ -37,7 +44,7 @@ type FromRinghouse =
   | { event: "error"; error: { message: string } }
   | { event: "stop"; stop: { reason: string } };
 
-export class SoundStream {
+export class CallStream {
   /** Set these to hear the person on the call. */
   onSound = (_sound: Buffer) => {};
   onKey = (_key: string) => {};
@@ -50,7 +57,15 @@ export class SoundStream {
 
   constructor(socket: WebSocket) {
     this.socket = socket;
-    socket.on("message", (data) => this.hear(JSON.parse(data.toString())));
+    socket.on("message", (data) => {
+      try {
+        this.hear(JSON.parse(data.toString()));
+      } catch (error) {
+        // A mistake in your `onSound` ends this stream, and not the whole program.
+        console.error("stream:", error);
+        socket.close();
+      }
+    });
     socket.on("close", () => {
       this.forgetWaiting();
       this.onClose();
