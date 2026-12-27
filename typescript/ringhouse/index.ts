@@ -10,6 +10,8 @@ import type { CallEvent, Nullable, PlaceCall, Recipient } from "./types.ts";
 
 const API = process.env.RINGHOUSE_API_URL ?? "https://api.ringhouse.app";
 const PORT = Number(process.env.PORT ?? 3000);
+/** Longer than any event of a call can be late. */
+const KEEP_ENDED_MS = 60 * 60 * 1000;
 
 /** A setting from your .env file. */
 export function setting(name: string): string {
@@ -100,22 +102,26 @@ export async function serve(
     "/v1/call-control/signing-secret",
   );
   const webhook = new Webhook(signingSecret);
-  const calls = new Map<string, Call>();
+  /** Null once a call has ended. */
+  const calls = new Map<string, Nullable<Call>>();
 
-  /** Give an event to its call. We keep a call from its first event until `call.ended`. */
+  /** Give an event to its call, starting your code if this is the first we hear of it. */
   function passOn(event: CallEvent) {
     const call = calls.get(event.callId);
     switch (event.type) {
       case "call.ended":
         // Whoever still waits for something on this call is told it is over.
         call?.hear(event);
-        calls.delete(event.callId);
+        // Its id is kept a while, so that an event that comes late does not start your code again.
+        calls.set(event.callId, null);
+        setTimeout((id) => calls.delete(id), KEEP_ENDED_MS, event.callId).unref();
         return;
       // These come after the call is over.
       case "call.recording.completed":
       case "call.cost":
         return;
       default:
+        if (call === null) return;
         (call ?? start(event)).hear(event);
     }
   }

@@ -79,3 +79,15 @@ The `ringhouse` folder makes that work. It is short, and yours to copy:
 - **Live calls are kept in memory.** If you restart the server, it forgets the calls it was on. Save what you need in a database, or put it in `metadata`, which comes back with every event.
 - **Send a command within 30 seconds** of the last one ending, or Ringhouse decides your server is gone.
 - **A backup server starts the call's flow again,** because it has not heard the earlier events.
+
+## Test it
+
+With Node.js and Rust installed:
+
+```sh
+cd typescript
+npm test                    # every app, in both languages, through everything that can happen on a call
+npm run test:load -- 150 30 # 150 new calls a second for 30 seconds, with the CPU and memory they take
+```
+
+No phone rings and nothing is billed: `tests/pretend-ringhouse.ts` takes the place of Ringhouse. To add a case, add it to `tests/cases.ts`. It then also runs with repeated, late and unknown events, and with a hang-up after every single event.

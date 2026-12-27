@@ -1,0 +1,851 @@
+[
+  {
+    "type": "call.incoming",
+    "answered": false,
+    "contact": {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "firstName": "Kofi",
+      "lastName": "Mensah",
+      "phoneNumber": "+233201234567",
+      "email": null,
+      "company": null,
+      "jobTitle": null,
+      "website": null,
+      "notes": null,
+      "createdAt": "1970-01-01T00:00:00Z",
+      "updatedAt": "1970-01-01T00:00:00Z"
+    },
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 1,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "call.incoming",
+    "answered": true,
+    "contact": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 2,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "call.ringing",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 3,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "call.answered",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 4,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "participant.joined",
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "phone": {
+      "type": "app"
+    },
+    "user": {
+      "userId": "00000000-0000-0000-0000-000000000000",
+      "name": "Ama"
+    },
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 5,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "participant.joined",
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "phone": {
+      "type": "desk_phone",
+      "deskPhoneId": "00000000-0000-0000-0000-000000000000",
+      "name": "Front desk"
+    },
+    "user": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 6,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "participant.joined",
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "phone": {
+      "type": "fallback_number"
+    },
+    "user": {
+      "userId": "00000000-0000-0000-0000-000000000000",
+      "name": "Ama"
+    },
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 7,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "participant.joined",
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "phone": {
+      "type": "number",
+      "number": "+233241234567"
+    },
+    "user": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 8,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "participant.left",
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "reason": "hung_up",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 9,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "participant.left",
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "reason": "removed",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 10,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "participant.left",
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "reason": "call_ended",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 11,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "participant.left",
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "reason": "failed",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 12,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "call.ended",
+    "reason": "they_hung_up",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 13,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "call.ended",
+    "reason": "you_hung_up",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 14,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "call.ended",
+    "reason": "no_answer",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 15,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "call.ended",
+    "reason": "busy",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 16,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "call.ended",
+    "reason": "declined",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 17,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "call.ended",
+    "reason": "time_limit",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 18,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "call.ended",
+    "reason": "failed",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 19,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "call.ended",
+    "reason": "no_commands",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 20,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "call.ended",
+    "reason": "ringhouse_error",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 21,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "call.recording.completed",
+    "url": "https://ringhouse.example/recording.mp3",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 22,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "call.cost",
+    "currency": "USD",
+    "total": "0.02",
+    "parts": [
+      {
+        "type": "phone_line",
+        "seconds": 61,
+        "billedSeconds": 120,
+        "perMinute": "0.01",
+        "amount": "0.02"
+      }
+    ],
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 23,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "say.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "finished",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 24,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "say.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "interrupted",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 25,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "say.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "failed",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 26,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "say.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "call_ended",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 27,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "play.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "finished",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 28,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "play.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "interrupted",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 29,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "play.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "failed",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 30,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "play.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "call_ended",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 31,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "gather.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "finished",
+    "keys": "1",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 32,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "gather.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "timed_out",
+    "keys": "",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 33,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "gather.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "invalid",
+    "keys": "1",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 34,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "gather.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "interrupted",
+    "keys": "",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 35,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "gather.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "failed",
+    "keys": "",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 36,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "gather.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "call_ended",
+    "keys": "",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 37,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "no_answer",
+    "answeredBy": null,
+    "participantId": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 38,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "declined",
+    "answeredBy": null,
+    "participantId": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 39,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "nobody_available",
+    "answeredBy": null,
+    "participantId": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 40,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "answered",
+    "answeredBy": {
+      "type": "app",
+      "user": {
+        "userId": "00000000-0000-0000-0000-000000000000",
+        "name": "Ama"
+      }
+    },
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 41,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "answered",
+    "answeredBy": {
+      "type": "desk_phone",
+      "deskPhoneId": "00000000-0000-0000-0000-000000000000",
+      "name": "Front desk",
+      "user": null
+    },
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 42,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "answered",
+    "answeredBy": {
+      "type": "fallback_number",
+      "user": {
+        "userId": "00000000-0000-0000-0000-000000000000",
+        "name": "Ama"
+      }
+    },
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 43,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "answered",
+    "answeredBy": {
+      "type": "number",
+      "number": "+233241234567",
+      "user": null
+    },
+    "participantId": "00000000-0000-0000-0000-000000000000",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 44,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "interrupted",
+    "answeredBy": null,
+    "participantId": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 45,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "failed",
+    "answeredBy": null,
+    "participantId": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 46,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "ring.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "call_ended",
+    "answeredBy": null,
+    "participantId": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 47,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "ai.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "finished",
+    "transferTo": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 48,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "ai.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "transfer_requested",
+    "transferTo": {
+      "name": "Ama",
+      "to": [
+        {
+          "userId": "00000000-0000-0000-0000-000000000000"
+        }
+      ]
+    },
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 49,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "ai.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "transfer_requested",
+    "transferTo": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 50,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "ai.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "interrupted",
+    "transferTo": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 51,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "ai.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "failed",
+    "transferTo": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 52,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "ai.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "call_ended",
+    "transferTo": null,
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 53,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "stream.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "finished",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 54,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "stream.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "interrupted",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 55,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "stream.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "failed",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 56,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "stream.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "call_ended",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 57,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "hang_up.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "finished",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 58,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "hang_up.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "interrupted",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 59,
+    "sentAt": "1970-01-01T00:00:00Z"
+  },
+  {
+    "type": "hang_up.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "failed",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "outbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 60,
+    "sentAt": "1970-01-01T00:00:00Z",
+    "metadata": {
+      "bikeId": "WH-204"
+    }
+  },
+  {
+    "type": "hang_up.ended",
+    "commandId": "00000000-0000-0000-0000-000000000000",
+    "reason": "call_ended",
+    "callId": "00000000-0000-0000-0000-000000000000",
+    "direction": "inbound",
+    "from": "+233201234567",
+    "to": "+233307000880",
+    "sequence": 61,
+    "sentAt": "1970-01-01T00:00:00Z"
+  }
+]

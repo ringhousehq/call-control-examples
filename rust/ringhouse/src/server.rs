@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use axum::Router;
@@ -16,8 +17,11 @@ use crate::api::{self, setting};
 use crate::call::{Call, CallEnded};
 use crate::event::{Event, EventKind};
 
-/// Where each live call hears its events.
-type LiveCalls = Arc<Mutex<HashMap<String, UnboundedSender<Event>>>>;
+/// Where each call hears its events. `None` once it has ended.
+type Calls = Arc<Mutex<HashMap<String, Option<UnboundedSender<Event>>>>>;
+
+/// Longer than any event of a call can be late.
+const KEEP_ENDED: Duration = Duration::from_secs(60 * 60);
 
 /// Listen for calls, until the program stops. `on_call` runs once for each one, and `on_event` hears everything.
 pub async fn serve<OnCall, Flow>(on_call: OnCall, on_event: fn(&Event)) -> Result<JoinHandle<()>>
@@ -30,7 +34,7 @@ where
         .as_str()
         .context("a signing secret")?;
     let webhook = Arc::new(Webhook::new(secret)?);
-    let calls = LiveCalls::default();
+    let calls = Calls::default();
 
     let receive = async move |headers: HeaderMap, body: Bytes| {
         // Refuse anything Ringhouse did not sign.
@@ -58,29 +62,41 @@ where
 }
 
 /// Give an event to its call, starting the call's flow if this is the first we hear of it.
-fn pass_on<Flow>(event: Event, calls: &LiveCalls, on_call: &impl Fn(Call) -> Flow)
+fn pass_on<Flow>(event: Event, calls: &Calls, on_call: &impl Fn(Call) -> Flow)
 where
     Flow: Future<Output = Result<()>> + Send + 'static,
 {
-    let mut calls = calls.lock().expect("no thread panics while holding this");
+    let mut live = calls.lock().expect("no thread panics while holding this");
     match event.kind {
         // Its flow sees that nothing more is coming, and stops.
         EventKind::Ended { .. } => {
-            calls.remove(&event.call_id);
+            if let Some(call) = live.get_mut(&event.call_id) {
+                *call = None;
+                tokio::spawn(forget_later(calls.clone(), event.call_id));
+            }
         }
         // These two come after the call is over.
         EventKind::RecordingCompleted { .. } | EventKind::Cost { .. } => {}
         _ => {
-            let call = calls.entry(event.call_id.clone()).or_insert_with(|| {
+            let call = live.entry(event.call_id.clone()).or_insert_with(|| {
                 let (sender, events) = mpsc::unbounded_channel();
                 let call_id = event.call_id.clone();
                 tokio::spawn(run(call_id, on_call(Call::new(&event, events))));
-                sender
+                Some(sender)
             });
-            // Refused only when the flow is already done.
-            call.send(event).ok();
+            if let Some(call) = call {
+                // Refused only when the flow is already done.
+                call.send(event).ok();
+            }
         }
     }
+}
+
+/// Kept a while, so that an event that comes late does not start the flow again.
+async fn forget_later(calls: Calls, call_id: String) {
+    tokio::time::sleep(KEEP_ENDED).await;
+    let mut calls = calls.lock().expect("no thread panics while holding this");
+    calls.remove(&call_id);
 }
 
 async fn run(call_id: String, flow: impl Future<Output = Result<()>>) {

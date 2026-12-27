@@ -9,7 +9,9 @@
     "ai-assistant": "node --env-file=../.env ai-assistant/index.ts",
     "stream-audio": "node --env-file=../.env stream-audio/index.ts",
     "delivery-dispatch": "node --env-file=../.env delivery-dispatch/index.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "cd ../rust && cargo build -q && cargo test -q && cd ../typescript && node --test --test-force-exit tests/*.test.ts",
+    "test:load": "cd ../rust && cargo build -q && cd ../typescript && node tests/load.ts"
   },
   "dependencies": {
     "standardwebhooks": "^1.4.2",
