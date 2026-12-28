@@ -68,6 +68,17 @@ for (const language of LANGUAGES) {
       assert.equal(call.commands.length + call.refused.length, before);
     });
 
+    test("gives up on a call after three tries, and still takes the next one", async () => {
+      app.output = "";
+      const call = app.ringhouse.call(script, { losesRequests: 3 });
+      await call.begin();
+      await sleep(2_000);
+      assert.deepEqual(call.commands, []);
+      assert.ok(app.output.includes(call.id.slice(0, 8)), "it says which call");
+      assert.ok(app.isRunning, app.output);
+      await takesACall();
+    });
+
     test("takes over a call that was going on before it started", async () => {
       const call = app.ringhouse.call(script, { slowReplies: true });
       await app.kill();
@@ -101,6 +112,19 @@ for (const language of LANGUAGES) {
       preloadAudio: [{ text: it.commands[0].replace("gather: ", "") }],
       fallback: { text: "Sorry, something went wrong. We will call you again." },
     });
+  });
+}
+
+for (const language of LANGUAGES) {
+  test(`${language} places a call once, even when the answer is lost`, async () => {
+    const it = CASES.find((it) => it.app === "outbound-reminders");
+    assert.ok(it);
+    const app = await App.start(language, "outbound-reminders", it.script, { losesAnswers: 1 });
+    await sleep(600);
+    await app.ringhouse.placed[0].call.over;
+    await app.stop();
+    assert.equal(app.ringhouse.placed.length, 1);
+    assert.deepEqual(app.ringhouse.placed[0].call.commands, it.commands);
   });
 }
 

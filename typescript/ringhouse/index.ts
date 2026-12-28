@@ -1,6 +1,8 @@
 // Everything the demos share: sending commands, and hearing what happens on a call.
+import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
 import { text } from "node:stream/consumers";
+import { setTimeout as sleep } from "node:timers/promises";
 import { Webhook } from "standardwebhooks";
 import { WebSocketServer } from "ws";
 import { Call } from "./call.ts";
@@ -10,6 +12,10 @@ import type { CallEvent, Nullable, PlaceCall, Recipient } from "./types.ts";
 
 const API = process.env.RINGHOUSE_API_URL ?? "https://api.ringhouse.app";
 const PORT = Number(process.env.PORT ?? 3000);
+/** Longer than Ringhouse ever needs to answer. */
+const ANSWER_WITHIN_MS = 8_000;
+/** How long to wait before each new try. All tries fit in the 30 seconds Ringhouse waits for a command. */
+const TRY_AGAIN_AFTER_MS = [250, 1_000];
 /** Longer than any event of a call can be late. */
 const KEEP_ENDED_MS = 60 * 60 * 1000;
 
@@ -31,26 +37,44 @@ export class ApiError extends Error {
   }
 }
 
-/** Send a request to Ringhouse. */
+/** Send a request to Ringhouse, and again if the connection drops. */
 export async function api<Answer>(
   method: "GET" | "POST",
   path: string,
   body?: object,
 ): Promise<Answer> {
-  const response = await fetch(API + path, {
+  const request = {
     method,
     headers: {
       authorization: `Bearer ${setting("RINGHOUSE_API_KEY")}`,
       "content-type": "application/json",
+      // The same on every try, so Ringhouse does it once even if it was only the answer that got lost.
+      "idempotency-key": randomUUID(),
     },
     body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
-  });
-  const answer = await response.text();
-  if (!response.ok) {
-    throw new ApiError(`${method} ${path}: ${response.status} ${answer}`, readErrorCode(answer));
+  };
+  const { status, answer } = await sendUntilAnswered(API + path, request);
+  if (status >= 400) {
+    throw new ApiError(`${method} ${path}: ${status} ${answer}`, readErrorCode(answer));
   }
   return (answer ? JSON.parse(answer) : undefined) as Answer;
+}
+
+/** Try until Ringhouse answers, whatever the answer is, or we are out of tries. */
+async function sendUntilAnswered(url: string, request: RequestInit) {
+  for (const wait of TRY_AGAIN_AFTER_MS) {
+    // No answer at all is what we are here for.
+    const answered = await send(url, request).catch(() => null);
+    if (answered && answered.status < 500) return answered;
+    await sleep(wait);
+  }
+  return send(url, request);
+}
+
+async function send(url: string, request: RequestInit) {
+  const signal = AbortSignal.timeout(ANSWER_WITHIN_MS);
+  const response = await fetch(url, { ...request, signal });
+  return { status: response.status, answer: await response.text() };
 }
 
 function readErrorCode(answer: string): string | undefined {

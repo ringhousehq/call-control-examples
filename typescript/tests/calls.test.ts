@@ -16,6 +16,9 @@ const TROUBLES: Record<string, Trouble> = {
   "commands are answered after they ended": { slowReplies: true },
   "events nobody knows come too": { unknownEvents: true },
   "all of it at once": { twice: true, stale: true, slowReplies: true, unknownEvents: true },
+  "every request is lost once": { losesRequests: 1 },
+  "every answer is lost once": { losesAnswers: 1 },
+  "every answer is lost twice and events come twice": { losesAnswers: 2, twice: true },
 };
 
 /** What the first run in each language sent, to compare them. */
@@ -78,7 +81,8 @@ async function play(app: App, it: Case, trouble: Trouble = {}): Promise<PretendC
   await nextTurn();
   const call = app.ringhouse.call(it.script, trouble);
   await call.begin();
-  await Promise.race([call.over, sleep(8_000).then(() => fail(app, call, "did not end"))]);
+  // Losing every answer twice adds more than a second to each command.
+  await Promise.race([call.over, sleep(20_000).then(() => fail(app, call, "did not end"))]);
   await sleep(SETTLE_MS);
   if (call.mistakes.length || !app.isRunning) fail(app, call, "went wrong");
   return call;

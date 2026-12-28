@@ -72,6 +72,7 @@ The `ringhouse` folder makes that work. It is short, and yours to copy:
 - It sends each command, then waits for the event that says the command is over.
 - It checks that every event really came from Ringhouse, with the [Standard Webhooks](https://www.standardwebhooks.com) library.
 - It waits for one exact event: this command ending, or this person leaving. Events that come early are kept until you ask.
+- If the connection drops, it sends the command again. Each command has an `Idempotency-Key`, so Ringhouse does it once and nobody hears the same words twice.
 - It ignores an event it has already heard, since Ringhouse sends one again if your server was slow to answer.
 
 ## Before you use this for real
@@ -90,4 +91,4 @@ npm test                    # every app, in both languages, through everything t
 npm run test:load -- 150 30 # 150 new calls a second for 30 seconds, with the CPU and memory they take
 ```
 
-No phone rings and nothing is billed: `tests/pretend-ringhouse.ts` takes the place of Ringhouse. To add a case, add it to `tests/cases.ts`. It then also runs with repeated, late and unknown events, and with a hang-up after every single event.
+No phone rings and nothing is billed: `tests/pretend-ringhouse.ts` takes the place of Ringhouse. To add a case, add it to `tests/cases.ts`. It then also runs with repeated, late and unknown events, with lost requests and answers, and with a hang-up after every single event.

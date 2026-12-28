@@ -95,9 +95,12 @@ impl Call {
         self.command("ai", options).await
     }
 
+    /// End the call. Fine if it is over already: that is what you asked for.
     pub async fn hang_up(&mut self) -> Result<()> {
-        self.command("hang_up", json!({})).await?;
-        Ok(())
+        match self.command("hang_up", json!({})).await {
+            Err(e) if e.is::<CallEnded>() => Ok(()),
+            ended => ended.map(|_| ()),
+        }
     }
 
     /// Wait until this person, whom you rang, has left.

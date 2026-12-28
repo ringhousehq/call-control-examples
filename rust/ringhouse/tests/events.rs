@@ -10,8 +10,8 @@ fn every_event_ringhouse_sends_can_be_read() {
     let examples: Vec<Value> = serde_json::from_str(EXAMPLES).unwrap();
     assert!(!examples.is_empty());
     for example in examples {
-        let event: Event = serde_json::from_value(example.clone())
-            .unwrap_or_else(|e| panic!("{e} in {example}"));
+        let event: Event =
+            serde_json::from_value(example.clone()).unwrap_or_else(|e| panic!("{e} in {example}"));
         let is_known = match event.kind {
             // Only the TypeScript SDK can stream.
             EventKind::Unknown => example["type"] == "stream.ended",

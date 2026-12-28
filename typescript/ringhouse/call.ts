@@ -62,7 +62,15 @@ export class Call {
   gather = (options: Gather) => this.command("gather", options);
   ring = (options: Ring) => this.command("ring", options);
   ai = (options: Ai) => this.command("ai", options);
-  hangUp = () => this.command("hang_up", {});
+
+  /** End the call. Fine if it is over already: that is what you asked for. */
+  async hangUp(): Promise<void> {
+    try {
+      await this.command("hang_up", {});
+    } catch (error) {
+      if (!(error instanceof CallEnded)) throw error;
+    }
+  }
 
   /** Wait until this person, whom you rang, has left. */
   async left(participantId: string): Promise<void> {

@@ -43,6 +43,10 @@ export type Trouble = {
   slowReplies?: boolean;
   /** Events your server cannot know about are mixed in. */
   unknownEvents?: boolean;
+  /** The connection drops this many times before we hear a request. */
+  losesRequests?: number;
+  /** We do what a request asks, but the connection drops this many times before we can answer. */
+  losesAnswers?: number;
 };
 
 type Body = Record<string, any>;
@@ -50,13 +54,16 @@ type Body = Record<string, any>;
 export class PretendRinghouse {
   readonly calls = new Map<string, PretendCall>();
   /** What `POST /v1/calls` was asked for, and the call it made. */
-  readonly placed: { body: Body; call: PretendCall }[] = [];
+  readonly placed: { body: Body; call: PretendCall; key: string }[] = [];
   /** What the calls your server places do. */
   scriptForPlaced: Script = { direction: "outbound" };
+  troubleForPlaced: Trouble = {};
   appUrl = "";
   /** How long your server took to answer each event, in milliseconds. */
   readonly answerTimes: number[] = [];
 
+  /** How often each request was sent, by its key. */
+  private readonly tries = new Map<string, number>();
   private readonly key = randomBytes(24);
   private readonly server = createServer((request, response) => this.answer(request, response));
 
@@ -107,12 +114,24 @@ export class PretendRinghouse {
   private async answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const path = request.url ?? "";
     const body = request.method === "POST" ? ((await json(request).catch(() => ({}))) as Body) : {};
-    const [status, answer] = await this.route(path, body);
+    const key = String(request.headers["idempotency-key"]);
+    const tries = (this.tries.get(key) ?? 0) + 1;
+    this.tries.set(key, tries);
+    const { losesRequests = 0, losesAnswers = 0 } = this.findTrouble(path);
+
+    if (tries <= losesRequests) return void request.socket.destroy();
+    const [status, answer] = await this.route(path, body, key);
+    if (tries <= losesAnswers) return void request.socket.destroy();
     response.writeHead(status, { "content-type": "application/json" });
     response.end(answer && JSON.stringify(answer));
   }
 
-  private async route(path: string, body: Body): Promise<[number, object?]> {
+  private findTrouble(path: string): Trouble {
+    if (path === "/v1/calls") return this.troubleForPlaced;
+    return this.calls.get(path.split("/")[3])?.trouble ?? {};
+  }
+
+  private async route(path: string, body: Body, key: string): Promise<[number, object?]> {
     switch (path) {
       case "/v1/call-control/signing-secret":
         return [200, { signingSecret: `whsec_${this.key.toString("base64")}` }];
@@ -121,15 +140,18 @@ export class PretendRinghouse {
       case "/v1/member-groups":
         return [200, { data: [{ id: "support", name: "Support" }] }];
       case "/v1/calls": {
-        const call = this.call({ ...this.scriptForPlaced, metadata: body.metadata });
-        this.placed.push({ body, call });
+        const earlier = this.placed.find((placed) => placed.key === key);
+        if (earlier) return [201, { callId: earlier.call.id }];
+        const script = { ...this.scriptForPlaced, metadata: body.metadata };
+        const call = this.call(script, this.troubleForPlaced);
+        this.placed.push({ body, call, key });
         void call.begin();
         return [201, { callId: call.id }];
       }
     }
     const [, id, command] = path.match(/^\/v1\/calls\/([^/]+)\/(.+)$/) ?? [];
     const call = this.calls.get(id);
-    return call ? call.command(command, body) : refuse(404, "not_found");
+    return call ? call.command(command, body, key) : refuse(404, "not_found");
   }
 }
 
@@ -155,7 +177,9 @@ export class PretendCall {
 
   private readonly ringhouse: PretendRinghouse;
   private readonly script: Script;
-  private readonly trouble: Trouble;
+  readonly trouble: Trouble;
+  /** Every request we heard, by its key, and the id of the command it became. */
+  private readonly heardRequests = new Map<string, string | undefined>();
   /** Our end of their stream, once it is open. */
   readonly streamOpen: Promise<WebSocket>;
   /** What they sent into the stream. */
@@ -210,8 +234,10 @@ export class PretendCall {
   }
 
   /** One request from your server. */
-  async command(command: string, body: Body): Promise<[number, object?]> {
+  async command(command: string, body: Body, key: string): Promise<[number, object?]> {
     const words = this.describe(command, body);
+    if (this.heardRequests.has(key)) return this.answerAgain(command, key);
+    this.heardRequests.set(key, undefined);
     if (this.state === "ended") {
       this.refused.push(words);
       if (Date.now() - this.overSince > 200) this.mistakes.push(`${words}: long after the call`);
@@ -233,9 +259,19 @@ export class PretendCall {
 
     const running = { id: randomUUID(), name: command };
     this.running = running;
+    this.heardRequests.set(key, running.id);
     const done = this.run(running, body);
     if (this.trouble.slowReplies) await done;
     return [200, { commandId: running.id, status: "started" }];
+  }
+
+  /** They missed our first answer to this request. */
+  private answerAgain(command: string, key: string): [number, object?] {
+    if (this.state === "ended") return refuse(409, "call_ended");
+    if (command === "answer") return [204];
+    const commandId = this.heardRequests.get(key);
+    // A person we hung up on the first time is no longer there.
+    return commandId ? [200, { commandId, status: "started" }] : refuse(404, "not_found");
   }
 
   private async pickUp(): Promise<void> {

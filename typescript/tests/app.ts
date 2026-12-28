@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { PretendRinghouse, type Script } from "./pretend-ringhouse.ts";
+import { PretendRinghouse, type Script, type Trouble } from "./pretend-ringhouse.ts";
 
 export const LANGUAGES = ["TypeScript", "Rust"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -40,9 +40,15 @@ export class App {
   }
 
   /** Start the app, and wait until it listens. */
-  static async start(language: Language, name: AppName, placed?: Script): Promise<App> {
+  static async start(
+    language: Language,
+    name: AppName,
+    placed?: Script,
+    troubleForPlaced: Trouble = {},
+  ): Promise<App> {
     const ringhouse = new PretendRinghouse();
     if (placed) ringhouse.scriptForPlaced = placed;
+    ringhouse.troubleForPlaced = troubleForPlaced;
     const api = await ringhouse.start();
     const port = await freePort();
     ringhouse.appUrl = `http://127.0.0.1:${port}`;
