@@ -5,7 +5,9 @@ mod call;
 mod event;
 mod server;
 
-pub use api::{Capacity, get_capacity, group, has_code, place_call, setting, teammate};
+pub use api::{
+    Capacity, get_capacity, group, has_code, place_call, setting, teammate, was_refused,
+};
 pub use call::Call;
-pub use event::{Contact, Direction, EndReason, Event, EventKind};
+pub use event::{CommandEnded, Contact, Direction, EndReason, Event, EventKind};
 pub use server::serve;

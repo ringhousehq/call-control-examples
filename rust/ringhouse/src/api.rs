@@ -40,6 +40,11 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
+/// Whether Ringhouse answered, and said no.
+pub fn was_refused(e: &anyhow::Error) -> bool {
+    e.is::<Refused>()
+}
+
 /// Whether Ringhouse refused with this code, such as `call_ended` or `call_limit_reached`.
 pub fn has_code(e: &anyhow::Error, code: &str) -> bool {
     e.downcast_ref::<Refused>().is_some_and(|refused| {

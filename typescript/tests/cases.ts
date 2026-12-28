@@ -143,6 +143,52 @@ const assistant: Case[] = [
       "hang_up",
     ],
   },
+  {
+    name: "the AI is refused, and nobody answers",
+    script: inbound({ ais: ["refused"], rings: ["no_answer"] }),
+    commands: [
+      "answer",
+      WELCOME,
+      FIRST_AI,
+      "ring: support",
+      "say: Sorry, nobody can take your call right now. Please try again later.",
+      "hang_up",
+    ],
+  },
+  {
+    name: "the AI is refused, and a person answers",
+    script: inbound({ ais: ["refused"], rings: [{ leavesAfterMs: 100 }] }),
+    commands: ["answer", WELCOME, FIRST_AI, "ring: support"],
+  },
+  {
+    name: "they ask for a person again instead of leaving a message",
+    script: inbound({
+      ais: [{ transferTo: team }, { transferTo: team }],
+      rings: ["no_answer"],
+    }),
+    commands: [
+      "answer",
+      WELCOME,
+      FIRST_AI,
+      "ring: support",
+      SECOND_AI,
+      "say: Sorry, nobody can take your call right now. Please try again later.",
+      "hang_up",
+    ],
+  },
+  {
+    name: "the AI is gone when it should take a message",
+    script: inbound({ ais: [{ transferTo: null }, "refused"], rings: ["no_answer"] }),
+    commands: [
+      "answer",
+      WELCOME,
+      FIRST_AI,
+      "ring: support",
+      SECOND_AI,
+      "say: Sorry, nobody can take your call right now. Please try again later.",
+      "hang_up",
+    ],
+  },
 ].map((it) => ({ app: "ai-assistant", ...it }));
 
 const QUESTION =

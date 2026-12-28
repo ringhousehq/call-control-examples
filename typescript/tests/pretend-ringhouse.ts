@@ -27,8 +27,8 @@ export type Script = {
   rings?: (Person | "no_answer" | "declined" | "nobody_available")[];
   /** What they press at each menu, in order. Nothing at the ones after. */
   keys?: string[];
-  /** How each AI ends, in order. */
-  ais?: ("finished" | "failed" | { transferTo: object | null })[];
+  /** How each AI ends, in order. A refused one never starts. */
+  ais?: ("finished" | "failed" | "refused" | { transferTo: object | null })[];
 };
 
 /** What goes wrong on a call. */
@@ -278,6 +278,11 @@ export class PretendCall {
       return refuse(409, "conflict");
     }
     if (this.running) this.mistakes.push(`${words}: while ${this.running.name} was running`);
+
+    if (command === "ai" && this.ais[0] === "refused") {
+      this.ais.shift();
+      return refuse(403, "forbidden");
+    }
 
     const running = { id: randomUUID(), name: command };
     this.running = running;
