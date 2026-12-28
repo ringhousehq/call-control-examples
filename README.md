@@ -1,6 +1,6 @@
 # Call Control examples
 
-Control live phone calls from your own server with [Ringhouse](https://ringhouse.app), in TypeScript or Rust.
+Control live phone calls from your own server with [Ringhouse](https://ringhouse.ai), in TypeScript or Rust.
 
 ```ts
 await call.answer();
