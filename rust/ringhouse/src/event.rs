@@ -55,6 +55,7 @@ pub enum EventKind {
         alias = "gather.ended",
         alias = "ring.ended",
         alias = "ai.ended",
+        alias = "stream.ended",
         alias = "hang_up.ended"
     )]
     CommandEnded(CommandEnded),

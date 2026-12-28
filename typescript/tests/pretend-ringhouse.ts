@@ -29,6 +29,8 @@ export type Script = {
   keys?: string[];
   /** How each AI ends, in order. A refused one never starts. */
   ais?: ("finished" | "failed" | "refused" | { transferTo: object | null })[];
+  /** Why their stream does not work. */
+  stream?: "refused" | "never_opens";
 };
 
 /** What goes wrong on a call. */
@@ -286,6 +288,8 @@ export class PretendCall {
       return refuse(403, "forbidden");
     }
 
+    if (command === "stream" && this.script.stream === "refused") return refuse(403, "forbidden");
+
     const running = { id: randomUUID(), name: command };
     this.running = running;
     this.heardRequests.set(key, running.id);
@@ -331,6 +335,7 @@ export class PretendCall {
         return;
       }
       case "stream":
+        if (this.script.stream === "never_opens") return this.ended(running, "failed");
         this.running = running;
         return this.openStream(running, body.url);
       case "hang_up":

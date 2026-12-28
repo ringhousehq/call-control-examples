@@ -17,7 +17,7 @@ if (keys === "1") await call.ring({ to: [team] });
 | `outbound-reminders` | Calls customers to confirm an appointment |
 | `announcements` | Calls a list of people with one message |
 | `delivery-dispatch` | Connects a customer with their rider, then asks for a rating |
-| `stream-audio` | Sends and hears a call's live sound (TypeScript only) |
+| `stream-audio` | Sends and hears a call's live sound |
 
 ## Run one
 

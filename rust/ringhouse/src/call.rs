@@ -1,6 +1,7 @@
 //! One live call: each command waits until it is over, then gives you its ended event.
 
 use std::collections::HashMap;
+use std::pin::pin;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
@@ -10,6 +11,7 @@ use tokio::time::timeout;
 
 use crate::api;
 use crate::event::{CommandEnded, Contact, Direction, EndReason, Event, EventKind};
+use crate::stream::{Connection, Heard, Speaker, expect_stream};
 
 const ANSWERED: &str = "call.answered";
 
@@ -111,6 +113,43 @@ impl Call {
 
     pub async fn ai(&mut self, options: Value) -> Result<CommandEnded> {
         self.command("ai", options).await
+    }
+
+    /// Send and hear the call's live sound, until `on_stream` returns. Nothing more is heard once the stream is over.
+    pub async fn stream<Flow>(
+        &mut self,
+        on_stream: impl FnOnce(Speaker, UnboundedReceiver<Heard>) -> Flow,
+    ) -> Result<CommandEnded>
+    where
+        Flow: Future<Output = Result<()>>,
+    {
+        let (url, opened) = expect_stream(&api::setting("PUBLIC_URL")?)?;
+        let mut command = pin!(self.command("stream", json!({ "url": url })));
+        let socket = tokio::select! {
+            // It never opened.
+            ended = &mut command => return ended,
+            Ok(socket) = opened => socket,
+        };
+
+        let (connection, speaker, heard) = Connection::new(socket);
+        let handle = async {
+            let handled = on_stream(speaker.clone(), heard).await;
+            speaker.stop();
+            handled
+        };
+        // Closes the connection when either is over.
+        let carry = async {
+            tokio::select! {
+                ended = &mut command => ended,
+                Err(e) = connection.run() => {
+                    eprintln!("stream: {e:#}");
+                    command.await
+                }
+            }
+        };
+        let (handled, ended) = tokio::join!(handle, carry);
+        handled?;
+        ended
     }
 
     /// End the call. Fine if it is over already: that is what you asked for.

@@ -7,7 +7,11 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use axum::Router;
 use axum::body::Bytes;
+use axum::extract::{Query, WebSocketUpgrade};
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use serde::Deserialize;
 use standardwebhooks::Webhook;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc::{self, UnboundedSender};
@@ -16,9 +20,16 @@ use tokio::task::JoinHandle;
 use crate::api::{self, setting};
 use crate::call::{Call, CallEnded};
 use crate::event::{Event, EventKind};
+use crate::stream::stream_opened;
 
 /// Where each call hears its events. `None` once it has ended.
 type Calls = Arc<Mutex<HashMap<String, Option<UnboundedSender<Event>>>>>;
+
+/// What we put in the address of a stream.
+#[derive(Deserialize)]
+struct StreamAddress {
+    stream: String,
+}
 
 /// Longer than any event of a call can be late.
 const KEEP_ENDED: Duration = Duration::from_secs(60 * 60);
@@ -35,6 +46,18 @@ where
         .context("a signing secret")?;
     let webhook = Arc::new(Webhook::new(secret)?);
     let calls = Calls::default();
+
+    // Ringhouse opens a socket here for each `call.stream`.
+    let stream_webhook = webhook.clone();
+    let open_stream = async move |headers: HeaderMap,
+                                  Query(address): Query<StreamAddress>,
+                                  upgrade: WebSocketUpgrade|
+                -> Response {
+        if stream_webhook.verify(b"", &headers).is_err() {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+        upgrade.on_upgrade(async move |socket| stream_opened(&address.stream, socket))
+    };
 
     let receive = async move |headers: HeaderMap, body: Bytes| {
         // Refuse anything Ringhouse did not sign.
@@ -55,7 +78,7 @@ where
     let port = setting("PORT").unwrap_or("3000".to_string());
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).await?;
     println!("Listening on port {port}");
-    let app = Router::new().fallback(receive);
+    let app = Router::new().fallback_service(get(open_stream).fallback(receive));
     Ok(tokio::spawn(async move {
         axum::serve(listener, app).await.expect("the server runs");
     }))

@@ -1,4 +1,4 @@
-// A call's live sound, both ways. TypeScript only, until the Rust version has streams.
+// A call's live sound, both ways. Rust has its own tests, in `stream_tests.rs`.
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import type { WebSocket } from "ws";
