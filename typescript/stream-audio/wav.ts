@@ -17,7 +17,9 @@ export function fromWav(file: Buffer): Buffer {
     if (name === "data" && isPhoneSound) return chunk;
     at += 8 + size + (size % 2);
   }
-  throw new Error("The .wav file is not in phone format. The README says how to convert it.");
+  throw new Error(
+    "The file is not in phone format. Convert it: ffmpeg -i song.mp3 -ar 8000 -ac 1 -c:a pcm_mulaw sound.wav",
+  );
 }
 
 export function toWav(sound: Buffer): Buffer {
