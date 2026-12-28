@@ -13,6 +13,12 @@ There are six small apps, written in **TypeScript** and in **Rust** (`stream-aud
 | `delivery-dispatch` | Connects a customer with their rider, brings in a supervisor, then asks for a rating | Outside phones, several people on one call, removing someone, keeping the customer on |
 | `stream-audio` | Streams a sound file to the caller, piece by piece, and saves what they say | Sending and hearing a call's live sound, key presses during it, stopping it early |
 
+## Building with an AI coding agent
+
+Open this folder in your agent and tell it what your calls should do. `AGENTS.md` teaches it how Call Control works and what to watch out for, and `openapi.yaml` lists every request with its fields and limits. Most agents read `AGENTS.md` by themselves; if yours does not, ask it to.
+
+With your API key in `.env`, it can also set up your number and undo it again. It should ask you before it changes what callers hear.
+
 ## Before you start
 
 You need a Ringhouse workspace with Call Control turned on, and a phone number in it.
@@ -96,7 +102,7 @@ With Node.js and Rust installed:
 
 ```sh
 cd typescript
-npm test                    # every app, in both languages, through everything that can happen on a call
+npm test                    # every app, in each language it has, through everything that can happen on a call
 npm run test:load -- 150 30 # 150 new calls a second for 30 seconds, with the CPU and memory they take
 ```
 

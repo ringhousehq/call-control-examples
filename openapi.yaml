@@ -1,0 +1,3547 @@
+# The parts of the Ringhouse API that Call Control uses. The events you receive are described in AGENTS.md.
+openapi: 3.1.0
+info:
+  title: Ringhouse API
+  description: A REST API over the calls and texts your business already runs on.
+  license:
+    name: ''
+  version: 1.0.0
+servers:
+- url: https://api.ringhouse.app
+paths:
+  /v1/call-control/signing-secret:
+    get:
+      tags:
+      - calls
+      summary: The secret that proves a request to your `controlUrl` came from us.
+      operationId: get_signing_secret
+      responses:
+        '200':
+          description: Your workspace's signing secret
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SigningSecret'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/call-flow-options:
+    get:
+      tags:
+      - call flows
+      summary: The sounds, queues, groups, voicemail greetings and desk phones a call flow's steps can name.
+      operationId: list_call_flow_options
+      responses:
+        '200':
+          description: What a step's ids can name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallFlowOptions'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - call_flows:read
+  /v1/calls:
+    get:
+      tags:
+      - calls
+      summary: List the workspace's calls, newest first.
+      operationId: list_calls
+      parameters:
+      - name: limit
+        in: query
+        description: 1–100, default 25.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: cursor
+        in: query
+        description: The `nextCursor` from a previous response.
+        required: false
+        schema:
+          type: string
+      - name: ids
+        in: query
+        description: Fetch specific items by id, comma separated, up to 100. Overrides paging when given.
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A page of calls
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_CallResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:read
+    post:
+      tags:
+      - calls
+      summary: Place a call that your server controls.
+      description: If you are already on as many calls as your plan allows, nobody is rung and you get `call_limit_reached`. Try again when a call ends; `GET /v1/calls/capacity` says how many are up.
+      operationId: start_call
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: Any text of yours, up to 255 characters, such as an order number. Send it again within 24 hours and you get the same call back, not a second one
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartCallRequest'
+        required: true
+      responses:
+        '201':
+          description: The number is being dialled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartedCall'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/capacity:
+    get:
+      tags:
+      - calls
+      summary: See how many calls are up, and how many you may have.
+      description: People calling you take a place too, and hear a busy tone when none is left. So keep some free when you call many people.
+      operationId: get_call_capacity
+      responses:
+        '200':
+          description: Calls up now, and the most your plan allows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallCapacity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:read
+  /v1/calls/{call_id}:
+    get:
+      tags:
+      - calls
+      operationId: get_call
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The call
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:read
+  /v1/calls/{call_id}/ai:
+    post:
+      tags:
+      - calls
+      summary: |-
+        Let an AI talk to the person: the receptionist set up on the number this call is on, with its saved voice, knowledge and tools, or an `agent` you describe here. An `agent` works on any number, and nothing about it is saved. When it says goodbye, you get `ai.ended` and can send more commands; the call does not end. If the person asks it for someone, `ai.ended` has the reason `transfer_requested`, and its `transferTo.to` is ready to send as the `to` of a `ring`; `transferTo` is null when anyone will do. Commands you sent after `ai` still run first, so do not queue a hang up if the AI may be asked for someone.
+        The AI takes a few seconds to join, so a short `say` before it avoids silence. Its minutes are billed on top of the call. Send a `greeting` or `instructions` to use them on this call only, or leave the body out for what the receptionist has saved.
+      operationId: talk_to_ai
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: 'Any text of yours, up to 255 characters, new for each command. If our answer gets lost, send the command again with the same key: it is done once, and you get the first one''s `commandId`.'
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest_Ai'
+        required: true
+      responses:
+        '200':
+          description: Accepted. `ai.ended` follows, and the call is yours again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedCommand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/answer:
+    post:
+      tags:
+      - calls
+      summary: Pick up an incoming call that reached a Call Control step. To turn the caller away, hang up instead.
+      operationId: answer
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Being answered, or already was. Once you have `call.answered`, the other commands work
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/gather:
+    post:
+      tags:
+      - calls
+      summary: |-
+        Wait for the person to press keys, after an optional prompt.
+        With `maxTries`, we ask again by ourselves when they press nothing or something wrong. You hear once, when it is over: `finished` with the keys, `timed_out`, or `invalid` if the last try was still wrong.
+      operationId: gather
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: 'Any text of yours, up to 255 characters, new for each command. If our answer gets lost, send the command again with the same key: it is done once, and you get the first one''s `commandId`.'
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest_Gather'
+        required: true
+      responses:
+        '200':
+          description: Accepted. `gather.ended` follows, with the keys
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedCommand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/hang_up:
+    post:
+      tags:
+      - calls
+      summary: Hang up once the commands before it are done, or now with `interrupt`. The body can be left out.
+      operationId: hang_up
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: 'Any text of yours, up to 255 characters, new for each command. If our answer gets lost, send the command again with the same key: it is done once, and you get the first one''s `commandId`.'
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HangUpRequest'
+        required: true
+      responses:
+        '200':
+          description: Accepted. `call.ended` follows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedCommand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/journey:
+    get:
+      tags:
+      - calls
+      summary: 'What happened on the call, step by step: the flow steps it went through, the keys pressed, who was rung and how each ring ended. Empty for calls from before journeys were recorded.'
+      operationId: get_journey
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The call's journey, first step first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CallJourneyStep'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:read
+  /v1/calls/{call_id}/participants:
+    get:
+      tags:
+      - calls
+      summary: Who is on a live call you control. Someone whose phone is still ringing is not on it yet, and once the call ends this is a 409.
+      operationId: list_participants
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Everyone on the call now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:read
+  /v1/calls/{call_id}/participants/{participant_id}/remove:
+    post:
+      tags:
+      - calls
+      summary: |-
+        Hang up on someone you rang into the call. Everyone else goes on talking.
+        If they were the last one with the customer, the `whenTheyLeave` of your `ring` decides, as when they hang up themselves: `hang_up` ends the call, `continue` gives you the customer back.
+        To hang up on the customer, use `hang_up`.
+      operationId: remove_participant
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: participant_id
+        in: path
+        description: Whom to remove, as `participant.joined` named them
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Hung up on. `participant.left` follows, with the reason `removed`
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/play:
+    post:
+      tags:
+      - calls
+      summary: Play a sound you uploaded, or a WAV or MP3 on your server. We keep a file for ten minutes, so give a changed one a new address.
+      operationId: play
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: 'Any text of yours, up to 255 characters, new for each command. If our answer gets lost, send the command again with the same key: it is done once, and you get the first one''s `commandId`.'
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest_Recording'
+        required: true
+      responses:
+        '200':
+          description: Accepted. `play.ended` follows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedCommand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/preload:
+    post:
+      tags:
+      - calls
+      summary: |-
+        Get sounds ready now, so they start without a wait when you play them. Works before the call is answered too.
+        Later, send the same words and voice, `audioUrl` or `soundId` in `say`, `play`, `gather` or `ring`. If one is not ready, or could not be loaded, it is loaded then, as usual.
+        Speech is kept for an hour and a file for ten minutes. You can preload up to 50 sounds a call. This is not a command: your server still has 30 seconds to send one.
+      operationId: preload_audio
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreloadRequest'
+        required: true
+      responses:
+        '204':
+          description: Loading. Nothing is played, and no event follows
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/recording:
+    get:
+      tags:
+      - calls
+      summary: The recording, when there is one. Calls that were never recorded 404 rather than returning a null url.
+      operationId: get_recording
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The recording
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordingResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:read
+  /v1/calls/{call_id}/ring:
+    post:
+      tags:
+      - calls
+      summary: |-
+        Connect the person on the call to someone else: teammates, groups, desk phones and outside numbers, rung all at once. The first to answer talks to them, and you get `participant.joined`.
+        The call stays yours. While they talk you can `ring` someone else into the same call, or `hang_up`. When the last person you rang leaves, `whenTheyLeave` decides: `hang_up` ends the call, `continue` gives you the person back.
+        A call you placed must be answered first. An incoming call can ring people before you answer it.
+        If nobody does, the call is yours again.
+      description: |-
+        To try people one after another, send one `ring` each. Commands wait in line, so a ring starts only if nobody took the one before, and you can put a `say` or `play` between them:
+
+        ```text
+        POST /v1/calls/{call_id}/ring  { "to": [{ "userId": "…" }], "ringSeconds": 15 }
+        POST /v1/calls/{call_id}/say   { "text": "Still trying to reach someone for you." }
+        POST /v1/calls/{call_id}/ring  { "to": [{ "memberGroupId": "…" }], "ringSeconds": 30 }
+        ```
+      operationId: ring
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: 'Any text of yours, up to 255 characters, new for each command. If our answer gets lost, send the command again with the same key: it is done once, and you get the first one''s `commandId`.'
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest_Ring'
+        required: true
+      responses:
+        '200':
+          description: Accepted. `ring.ended` follows, with who answered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedCommand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/say:
+    post:
+      tags:
+      - calls
+      summary: Speak to whoever is on the call.
+      operationId: say
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: 'Any text of yours, up to 255 characters, new for each command. If our answer gets lost, send the command again with the same key: it is done once, and you get the first one''s `commandId`.'
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest_Speech'
+        required: true
+      responses:
+        '200':
+          description: Accepted. `say.ended` follows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedCommand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/stop:
+    post:
+      tags:
+      - calls
+      summary: End one command, such as a ring, or every command. The body can be left out.
+      operationId: stop
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StopRequest'
+        required: true
+      responses:
+        '204':
+          description: Ended. The call stays up
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/stream:
+    post:
+      tags:
+      - calls
+      summary: 'Stream live sound between the person and your server. We open a WebSocket to you, send what they say, and play them what you send. When either side is done you get `stream.ended`, and the call is yours again: `ring` someone, say something, or hang up.'
+      description: |-
+        We send:
+
+        ```text
+        { "event": "start", "start": { "callId": "…", "from": "+233…", "to": "+233…", "format": "pcmu_8000" } }
+        { "event": "media", "participantId": "customer", "media": { "payload": "<base64>", "timestamp": 20 } }
+        { "event": "dtmf",  "participantId": "customer", "dtmf": { "digit": "1" } }
+        { "event": "mark",  "mark": { "name": "greeting" } }
+        { "event": "stop",  "stop": { "reason": "finished" } }
+        ```
+
+        You send:
+
+        ```text
+        { "event": "media", "media": { "payload": "<base64>" } }   play this next
+        { "event": "mark",  "mark": { "name": "greeting" } }       sent back once what came before it has played
+        { "event": "clear" }                                       stop playing, for when they interrupt
+        { "event": "stop" }                                        leave at once; to let the sound finish first, wait for its mark
+        ```
+
+        A message we cannot use is answered with `{ "event": "error", "error": { "message": "…" } }`. The connection carries the same three signature headers as our events, over an empty body.
+
+        Good to know:
+        - Accept the connection within 5 seconds, and answer our pings, as WebSocket libraries do by themselves. After 15 seconds without a word from you the stream ends as `failed`. We do not reconnect; send a new `stream`.
+        - `timestamp` is where the piece starts, in milliseconds of sound. Each piece is 20 milliseconds long.
+        - A message may be up to 1 MB, and at most 2 minutes of sound and 1,000 marks may wait. A mark's name may have up to 256 characters.
+        - You may send sound faster than it plays: up to 3,000 messages at once, then 100 a second. Send more and we read more slowly; keep it up and the stream ends as `failed`.
+        - A workspace may have 20 streams open at once. One more is refused with a `conflict`.
+      operationId: stream
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: 'Any text of yours, up to 255 characters, new for each command. If our answer gets lost, send the command again with the same key: it is done once, and you get the first one''s `commandId`.'
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest_Stream'
+        required: true
+      responses:
+        '200':
+          description: Accepted. `stream.ended` follows, and the call is yours again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptedCommand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+  /v1/calls/{call_id}/summary:
+    get:
+      tags:
+      - calls
+      summary: The AI summary. Absent until the post-call pipeline has run, so a fresh call 404s here for a minute.
+      operationId: get_summary
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:read
+  /v1/calls/{call_id}/transcript:
+    get:
+      tags:
+      - calls
+      summary: 'The transcript, reshaped: we publish text and segments, not whichever STT vendor produced them.'
+      operationId: get_transcript
+      parameters:
+      - name: call_id
+        in: path
+        description: Call id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The transcript
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscriptResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:read
+  /v1/knowledge-sources:
+    get:
+      tags:
+      - knowledge
+      summary: The workspace's knowledge sources, newest first, without their content.
+      operationId: list_knowledge_sources
+      parameters:
+      - name: limit
+        in: query
+        description: 1–100, default 25.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: cursor
+        in: query
+        description: The `nextCursor` from a previous response.
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A page of knowledge sources
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_KnowledgeSourceResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - knowledge:read
+  /v1/me:
+    get:
+      tags:
+      - me
+      summary: 'The workspace and scopes this key holds. Needs no scope: gating how you learn your scopes is circular.'
+      operationId: get_me
+      responses:
+        '200':
+          description: The workspace this key acts for, and its scopes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key: []
+  /v1/member-groups:
+    get:
+      tags:
+      - call flows
+      summary: The workspace's member groups with who is in each, on one page.
+      operationId: list_member_groups
+      responses:
+        '200':
+          description: Every member group in the workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_MemberGroupResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - call_flows:read
+    post:
+      tags:
+      - call flows
+      summary: Make a group of teammates a ring step can ring together.
+      operationId: create_member_group
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberGroupChanges'
+        required: true
+      responses:
+        '201':
+          description: The new group
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberGroupResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - call_flows:write
+  /v1/numbers:
+    get:
+      tags:
+      - numbers
+      summary: List the workspace's numbers, newest first.
+      operationId: list_numbers
+      parameters:
+      - name: limit
+        in: query
+        description: 1–100, default 25.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: cursor
+        in: query
+        description: The `nextCursor` from a previous response.
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A page of numbers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_NumberResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - numbers:read
+  /v1/numbers/{number_id}/call-flow:
+    get:
+      tags:
+      - call flows
+      summary: What happens when the number is called.
+      operationId: get_call_flow
+      parameters:
+      - name: number_id
+        in: path
+        description: Number id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The number's call flow
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallFlowResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - call_flows:read
+    put:
+      tags:
+      - call flows
+      summary: Replace the number's whole call flow at once. The next call takes it.
+      operationId: publish_call_flow
+      parameters:
+      - name: number_id
+        in: path
+        description: Number id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishFlowRequest'
+        required: true
+      responses:
+        '200':
+          description: The flow, as published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallFlowResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Someone published the flow since the `expectedVersion` sent; read it again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - call_flows:write
+  /v1/sounds:
+    get:
+      tags:
+      - call flows
+      summary: The workspace's sounds, newest first, one-off clips included.
+      operationId: list_sounds
+      parameters:
+      - name: limit
+        in: query
+        description: 1–100, default 25.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: cursor
+        in: query
+        description: The `nextCursor` from a previous response.
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: A page of sounds
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_SoundResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - call_flows:read
+  /v1/users:
+    get:
+      tags:
+      - users
+      summary: Everyone in the workspace, oldest membership first, on one page.
+      operationId: list_users
+      responses:
+        '200':
+          description: Everyone in the workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_UserResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - users:read
+  /v1/voices:
+    get:
+      tags:
+      - calls
+      summary: The voices a call you control can speak in. An agent has its own, and cannot use yours.
+      operationId: list_speech_voices
+      parameters:
+      - name: for
+        in: query
+        description: 'What will speak: `speech` for the words you send in `say` and `play`, the default, or `agent` for an AI you describe in `ai`.'
+        required: false
+        schema:
+          type: string
+          enum:
+          - speech
+          - agent
+      responses:
+        '200':
+          description: Our voices, and the workspace's own
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_VoiceResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - calls:write
+components:
+  schemas:
+    AcceptedCommand:
+      type: object
+      description: A command the call has taken on.
+      required:
+      - commandId
+      - status
+      properties:
+        commandId:
+          type: string
+          format: uuid
+          description: Its ended event names this id.
+        status:
+          $ref: '#/components/schemas/CommandStatus'
+    Agent:
+      type: object
+      description: An AI for this call alone, in place of the one set up on the number. What it should do goes in `instructions`.
+      properties:
+        knowledge:
+          type: array
+          items:
+            $ref: '#/components/schemas/Knowledge'
+          description: What it can look things up in, up to 10.
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentTool'
+          description: What it can do besides talk, up to 20. It can always say goodbye and leave.
+        voice:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AgentVoice'
+            description: Leave out for our default voice.
+      additionalProperties: false
+    AgentScope:
+      type: string
+      description: Which of the team's calls and conversations a Last agent step looks through.
+      enum:
+      - this_number
+      - all_numbers
+    AgentSource:
+      type: string
+      description: Who a Last agent step treats as the caller's agent.
+      enum:
+      - last_answered
+      - assignee
+      - assignee_else_last_answered
+    AgentTool:
+      oneOf:
+      - allOf:
+        - $ref: '#/components/schemas/TransferTool'
+        - type: object
+          required:
+          - type
+          properties:
+            type:
+              type: string
+              enum:
+              - transfer
+      - allOf:
+        - $ref: '#/components/schemas/WebhookTool'
+        - type: object
+          required:
+          - type
+          properties:
+            type:
+              type: string
+              enum:
+              - webhook
+    AgentVoice:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: string
+          description: From `GET /v1/voices?for=agent`.
+          example: baraka
+      additionalProperties: false
+    AnsweringPhone:
+      oneOf:
+      - type: object
+        required:
+        - type
+        properties:
+          type:
+            type: string
+            enum:
+            - app
+      - type: object
+        required:
+        - deskPhoneId
+        - name
+        - type
+        properties:
+          deskPhoneId:
+            type: string
+            format: uuid
+          name:
+            type: string
+          type:
+            type: string
+            enum:
+            - desk_phone
+      - type: object
+        description: A teammate's own number, called because their app did not ring. We keep it private.
+        required:
+        - type
+        properties:
+          type:
+            type: string
+            enum:
+            - fallback_number
+      - type: object
+        description: 'A phone number: the customer''s, or one you asked us to ring.'
+        required:
+        - number
+        - type
+        properties:
+          number:
+            type: string
+          type:
+            type: string
+            enum:
+            - number
+    AnsweringUser:
+      type: object
+      required:
+      - userId
+      properties:
+        name:
+          type:
+          - string
+          - 'null'
+        userId:
+          type: string
+          format: uuid
+    Audio:
+      oneOf:
+      - $ref: '#/components/schemas/Speech'
+      - $ref: '#/components/schemas/Recording'
+      description: Anything the person can hear.
+    BusinessHoursSource:
+      type: string
+      description: Which schedule a business_hours step follows.
+      enum:
+      - configured
+      - custom
+    BusinessHoursStep:
+      type: object
+      description: 'Route by a weekly schedule: `configured` uses the number''s business hours, `custom` the inline `timezone` (IANA) + `days` + `special_dates`.'
+      properties:
+        closed_node_id:
+          type:
+          - string
+          - 'null'
+          description: Taken outside open hours; null ends the call.
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessHoursStepDay'
+        open_node_id:
+          type:
+          - string
+          - 'null'
+          description: Taken during open hours; null ends the call.
+        source:
+          $ref: '#/components/schemas/BusinessHoursSource'
+        special_dates:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpecialDate'
+          description: Days that don't follow `days`; read only with `custom`, and only when the team has special dates.
+        timezone:
+          type:
+          - string
+          - 'null'
+    BusinessHoursStepDay:
+      type: object
+      description: One day of an inline schedule; a closed day carries no time range.
+      required:
+      - day_of_week
+      properties:
+        closed_all_day:
+          type: boolean
+        day_of_week:
+          $ref: '#/components/schemas/DayOfWeek'
+        from_time:
+          type:
+          - string
+          - 'null'
+          example: 09:00:00
+        to_time:
+          type:
+          - string
+          - 'null'
+          example: 17:00:00
+    CallCapacity:
+      type: object
+      required:
+      - running
+      properties:
+        limit:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: How many your plan allows at once. Null when there is no limit.
+          example: 10
+          minimum: 0
+        running:
+          type: integer
+          format: int64
+          description: Phone calls up right now, both ways, ringing and on hold included.
+          example: 8
+    CallControlStep:
+      type: object
+      description: Let your own server run the call with the `/v1/calls/{id}` commands. As the first step, the caller hears ringing until your server answers.
+      required:
+      - control_url
+      properties:
+        control_url:
+          type: string
+          description: The public https address of your server. We POST every event of the call here, starting with `call.incoming`.
+          example: https://example.com/ringhouse
+        failover_url:
+          type:
+          - string
+          - 'null'
+          description: Your second server. If the first fails to take an event, this one gets it, and every later event of the call.
+          example: https://backup.example.com/ringhouse
+        unreachable_node_id:
+          type:
+          - string
+          - 'null'
+          description: Taken when your servers can't be reached, or send nothing for 30 seconds; null says sorry and ends the call.
+    CallDirection:
+      type: string
+      description: Which way a call went.
+      enum:
+      - inbound
+      - outbound
+    CallFlowOptions:
+      type: object
+      description: 'What a step''s ids can name, all at once: one read for a model building a flow.'
+      required:
+      - sounds
+      - callQueues
+      - memberGroups
+      - voicemailGreetings
+      - deskPhones
+      properties:
+        callQueues:
+          type: array
+          items:
+            $ref: '#/components/schemas/CallQueueResource'
+          description: For a call_queue step's `call_queue_id`.
+        deskPhones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Named'
+          description: For a ring target of kind desk_phone.
+        memberGroups:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberGroupResource'
+          description: For a ring target of kind member_group.
+        sounds:
+          type: array
+          items:
+            $ref: '#/components/schemas/SoundResource'
+          description: The 100 most recent, newest first.
+        voicemailGreetings:
+          type: array
+          items:
+            $ref: '#/components/schemas/VoicemailGreetingResource'
+          description: For a voicemail step's `voicemail_id`.
+    CallFlowResource:
+      type: object
+      required:
+      - numberId
+      - version
+      - steps
+      properties:
+        firstStepId:
+          type:
+          - string
+          - 'null'
+          description: Where calls enter; null means the flow is off and calls ring as the number's settings say.
+        numberId:
+          type: string
+        publishedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowStep'
+        version:
+          type: integer
+          format: int64
+          description: Send it back with a publish; a newer one means someone published since.
+    CallJourneyStep:
+      type: object
+      description: One step of a call's journey, as the app, the API and Claude read it.
+      required:
+      - at
+      - kind
+      - userIds
+      - numbers
+      properties:
+        at:
+          type: string
+          format: date-time
+        digit:
+          type:
+          - string
+          - 'null'
+          description: The key pressed.
+        kind:
+          type: string
+          description: '`entered`, `pressed`, `rang`, `ring_ended`, `answered` or `voicemail`.'
+        label:
+          type:
+          - string
+          - 'null'
+          description: The pressed key's option name, as the menu had it then; absent for a key with no name or no option.
+        nodeId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The flow step entered, or where a pressed key led; absent for a key the menu has no route for.
+        nodeType:
+          type:
+          - string
+          - 'null'
+          description: 'The entered step''s type when it ran: `dtmf_router` (a menu), `ring`, `voicemail`…'
+        numbers:
+          type: array
+          items:
+            type: string
+          description: Outside numbers rung that belong to nobody on the team.
+        result:
+          type:
+          - string
+          - 'null'
+          description: 'How a ring ended: `no_answer`, `declined` or `caller_left`.'
+        userIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Who was rung, or who answered.
+    CallQueueDistribution:
+      type: string
+      description: 'How a queue picks who to ring next: the teammate free longest, everyone at once, each in turn, or always in list order.'
+      enum:
+      - longest_idle
+      - ring_all
+      - round_robin
+      - sequential
+    CallQueueResource:
+      type: object
+      required:
+      - id
+      - name
+      - emoji
+      - distribution
+      - ringSeconds
+      - announcePosition
+      - announceWaitTime
+      - wrapUpSeconds
+      - memberUserIds
+      properties:
+        announcePosition:
+          type: boolean
+        announceWaitTime:
+          type: boolean
+        announcementVoiceId:
+          type:
+          - string
+          - 'null'
+        distribution:
+          $ref: '#/components/schemas/CallQueueDistribution'
+        emoji:
+          type: string
+        greetingSoundId:
+          type:
+          - string
+          - 'null'
+        holdMusicId:
+          type:
+          - string
+          - 'null'
+        id:
+          type: string
+        maxSize:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        maxWaitSeconds:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        memberUserIds:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+        positionTemplate:
+          type:
+          - string
+          - 'null'
+        ringSeconds:
+          type: integer
+          format: int32
+        waitTemplate:
+          type:
+          - string
+          - 'null'
+        wrapUpSeconds:
+          type: integer
+          format: int32
+    CallQueueStep:
+      type: object
+      description: |-
+        Put the caller in a call queue to wait for a teammate. Hold music, announcements, distribution and limits are the queue's own settings.
+
+        A caller the queue lets go takes the branch for why it let them go, so waiting too long can end somewhere other than arriving to an empty queue.
+      required:
+      - call_queue_id
+      properties:
+        call_queue_id:
+          type: string
+          format: uuid
+          description: The queue, from `GET /v1/call-queues`.
+        full_node_id:
+          type:
+          - string
+          - 'null'
+          description: Arrived when the queue was already at capacity.
+        max_wait_node_id:
+          type:
+          - string
+          - 'null'
+          description: Waited past the queue's max wait.
+        no_agents_node_id:
+          type:
+          - string
+          - 'null'
+          description: Taken when nobody can answer, and for any reason below left unset; null ends the call.
+    CallResource:
+      type: object
+      required:
+      - id
+      - direction
+      - status
+      - missed
+      - isVoicemail
+      - createdAt
+      - hasRecording
+      - hasSummary
+      - hasTranscript
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        direction:
+          $ref: '#/components/schemas/CallDirection'
+        duration:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: Talk time in seconds; null while the call is still up.
+        endedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        from:
+          type:
+          - string
+          - 'null'
+        hasRecording:
+          type: boolean
+          description: Whether the call left a recording, summary or transcript to fetch.
+        hasSummary:
+          type: boolean
+        hasTranscript:
+          type: boolean
+        id:
+          type: string
+        isVoicemail:
+          type: boolean
+        missed:
+          type: boolean
+        numberId:
+          type:
+          - string
+          - 'null'
+          description: Null for a teammate-to-teammate call, which never touches a number.
+        startedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        status:
+          $ref: '#/components/schemas/CallStatus'
+        to:
+          type:
+          - string
+          - 'null'
+    CallStatus:
+      type: string
+      description: Where a call stands.
+      enum:
+      - initiating
+      - ringing
+      - answered
+      - completed
+      - rejected
+      - missed
+      - failed
+    CommandRequest_Ai:
+      allOf:
+      - type: object
+        description: 'Let an AI talk to the person: the receptionist set up on the number this call is on, with its saved voice, knowledge and tools, or the `agent` you describe here.'
+        properties:
+          agent:
+            oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Agent'
+              description: Leave out for the receptionist set up on the number.
+          greeting:
+            type:
+            - string
+            - 'null'
+            description: What it says first, up to 1000 characters. Leave out for its saved greeting; an `agent` then waits for them to speak.
+            example: Hello Kofi, this is Acme.
+          instructions:
+            type:
+            - string
+            - 'null'
+            description: What it should know and do on this call, up to 3000 characters. Added to its saved instructions; an `agent` needs them.
+            example: Remind Kofi that GH¢50 is due on Friday. Be brief and polite.
+        additionalProperties: false
+      - type: object
+        properties:
+          interrupt:
+            type: boolean
+            description: End everything before it and do this now. Otherwise it waits its turn.
+            default: false
+      description: A command as sent, with the one option they all share.
+    CommandRequest_Gather:
+      allOf:
+      - type: object
+        description: Wait for the person to press keys, and ask again if they press nothing or something wrong.
+        properties:
+          finishOnKey:
+            type:
+            - string
+            - 'null'
+            description: Stop early on this key, such as "#". It is not part of the keys you get.
+          invalidPrompt:
+            oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Audio'
+              description: Heard before the prompt when we ask again after something wrong, such as "That is not a choice".
+          maxKeys:
+            type: integer
+            format: int32
+            description: Stop after this many keys, 1 to 20.
+            minimum: 0
+          maxTries:
+            type: integer
+            format: int32
+            description: How many times to ask, 1 to 10. We ask again, prompt and all, when they press nothing or something wrong.
+            minimum: 0
+          minKeys:
+            type: integer
+            format: int32
+            description: Fewer keys than this are wrong. Leave out to take any number.
+            minimum: 0
+          nextKeySeconds:
+            type:
+            - integer
+            - 'null'
+            format: int32
+            description: How long to wait for each key after the first, 1 to 60 seconds. Leave out to use `timeoutSeconds`.
+            minimum: 0
+          prompt:
+            oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Audio'
+              description: Heard first; a key press cuts it short. Leave out to just listen.
+          timeoutSeconds:
+            type: integer
+            format: int32
+            description: How long to wait for a key once the prompt is over, 1 to 60 seconds.
+            minimum: 0
+          validKeys:
+            type:
+            - string
+            - 'null'
+            description: The keys that may be pressed, such as "123". Any other is wrong at once. Leave out to take them all.
+        additionalProperties: false
+      - type: object
+        properties:
+          interrupt:
+            type: boolean
+            description: End everything before it and do this now. Otherwise it waits its turn.
+            default: false
+      description: A command as sent, with the one option they all share.
+    CommandRequest_Recording:
+      allOf:
+      - oneOf:
+        - $ref: '#/components/schemas/UploadedSound'
+        - $ref: '#/components/schemas/HostedAudio'
+        description: 'Audio that already exists: uploaded to Ringhouse, or on the customer''s server.'
+      - type: object
+        properties:
+          interrupt:
+            type: boolean
+            description: End everything before it and do this now. Otherwise it waits its turn.
+            default: false
+      description: A command as sent, with the one option they all share.
+    CommandRequest_Ring:
+      allOf:
+      - type: object
+        description: Ring people and phones, all at once. The first to answer talks to the person on the call.
+        required:
+        - to
+        properties:
+          from:
+            type:
+            - string
+            - 'null'
+            description: 'Which of your numbers calls outside phones: its id, or the number itself in E.164. Leave out for the number this call is on. Your team''s apps and desk phones show the person on the call either way.'
+          ringSeconds:
+            type: integer
+            format: int32
+            description: How long to let it ring, 5 to 120 seconds.
+            minimum: 0
+          to:
+            type: array
+            items:
+              $ref: '#/components/schemas/RingRecipient'
+            description: Up to 20.
+          waitingAudio:
+            oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Audio'
+              description: What the person on the call hears until someone picks up, repeated. Leave out for the line's ringing sound, which also plays if this can't be loaded.
+          whenTheyLeave:
+            $ref: '#/components/schemas/WhenTheyLeave'
+            description: What happens to the call once nobody you rang is left on it. The last ring that was answered decides.
+        additionalProperties: false
+      - type: object
+        properties:
+          interrupt:
+            type: boolean
+            description: End everything before it and do this now. Otherwise it waits its turn.
+            default: false
+      description: A command as sent, with the one option they all share.
+    CommandRequest_Speech:
+      allOf:
+      - type: object
+        description: Words we speak.
+        required:
+        - text
+        properties:
+          text:
+            type: string
+            description: Up to 1000 characters.
+          voice:
+            oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Voice'
+              description: Leave out to use the call's voice.
+        additionalProperties: false
+      - type: object
+        properties:
+          interrupt:
+            type: boolean
+            description: End everything before it and do this now. Otherwise it waits its turn.
+            default: false
+      description: A command as sent, with the one option they all share.
+    CommandRequest_Stream:
+      allOf:
+      - type: object
+        description: Live sound between the person and your server, over a WebSocket. We send you what they say, and play them what you send.
+        required:
+        - url
+        properties:
+          format:
+            $ref: '#/components/schemas/SoundFormat'
+            description: How sound is written, both ways.
+          url:
+            type: string
+            description: Where your server listens. It must start with `wss://`.
+            example: wss://sound.example.com/calls
+        additionalProperties: false
+      - type: object
+        properties:
+          interrupt:
+            type: boolean
+            description: End everything before it and do this now. Otherwise it waits its turn.
+            default: false
+      description: A command as sent, with the one option they all share.
+    CommandStatus:
+      type: string
+      description: What became of a command we accepted.
+      enum:
+      - started
+      - queued
+    DayOfWeek:
+      type: string
+      enum:
+      - Monday
+      - Tuesday
+      - Wednesday
+      - Thursday
+      - Friday
+      - Saturday
+      - Sunday
+    DeskPhoneRecipient:
+      type: object
+      description: One desk phone, whoever is at it.
+      required:
+      - deskPhoneId
+      properties:
+        deskPhoneId:
+          type: string
+          format: uuid
+      additionalProperties: false
+    DialByExtensionStep:
+      type: object
+      description: Play a prompt, collect the extension the caller keys in, and ring that teammate.
+      properties:
+        delay_ms:
+          type: integer
+          format: int32
+          description: Silence before the first prompt; 0 plays it the moment the step starts.
+          minimum: 0
+        max_retries:
+          type: integer
+          format: int32
+          description: Prompts offered before the caller takes the no-match branch.
+        no_answer_node_id:
+          type:
+          - string
+          - 'null'
+          description: Taken when the teammate doesn't answer or can't be reached; null ends the call.
+        no_match_node_id:
+          type:
+          - string
+          - 'null'
+          description: Taken when no extension matched after every try; null ends the call.
+        prompt_sound_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        ring_timeout_seconds:
+          type: integer
+          format: int32
+        timeout_seconds:
+          type: integer
+          format: int32
+          description: Silence held after each prompt for the caller to start keying.
+    DtmfRouterStep:
+      type: object
+      description: 'A menu: plays a prompt, listens for the caller''s key presses, and goes to the step the key maps to.'
+      properties:
+        delay_ms:
+          type: integer
+          format: int32
+          description: Silence before the first prompt; 0 plays it the moment the step starts.
+          minimum: 0
+        labels:
+          type: object
+          description: 'A key to the name of its option (e.g. "1": "Orders"), which a call''s journey says when it is pressed.'
+          additionalProperties:
+            type: string
+          propertyNames:
+            type: string
+        mappings:
+          type: object
+          description: A key (e.g. "1") to the id of the step it goes to.
+          additionalProperties:
+            type: string
+          propertyNames:
+            type: string
+        max_retries:
+          type: integer
+          format: int32
+          description: Times the prompt plays again when nothing valid is pressed.
+        prompt_sound_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The sound asking the caller to choose.
+        timeout_seconds:
+          type: integer
+          format: int32
+          description: Seconds to wait for a key after the prompt.
+    EndCallStep:
+      type: object
+      description: Hang up, optionally after playing an "unavailable" message.
+      properties:
+        unavailable_sound_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Played before hanging up; null hangs up at once.
+    ErrorBody:
+      type: object
+      description: Every error, whatever its status.
+      required:
+      - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+    ErrorCode:
+      type: string
+      description: What kind of error it is; branch on this, not on the message.
+      enum:
+      - unauthorized
+      - forbidden
+      - not_found
+      - method_not_allowed
+      - conflict
+      - call_ended
+      - call_limit_reached
+      - invalid_request
+      - rate_limited
+      - server_error
+      - service_unavailable
+    ErrorDetail:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        field:
+          type:
+          - string
+          - 'null'
+          description: Only on invalid_request, when one field is at fault.
+          example: to
+        message:
+          type: string
+          example: to must be a phone number in E.164 format
+    FlowStep:
+      type: object
+      description: 'One step of a flow: its id, and its settings in the shape the app''s builder publishes, tagged by `node_type`.'
+      required:
+      - id
+      - config
+      properties:
+        config:
+          $ref: '#/components/schemas/FlowStepConfig'
+          description: |-
+            `node_type` plus that step's fields, in the builder's snake_case. Another step is named by its `id` wherever a
+            field ends in `_node_id`, and in a menu's `mappings`; null there ends the call.
+        id:
+          type: string
+          description: A saved step's id to change it in place, or any short name (e.g. "greeting") for a new one.
+    FlowStepConfig:
+      oneOf:
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - dtmf_router
+        - $ref: '#/components/schemas/DtmfRouterStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - play_audio
+        - $ref: '#/components/schemas/PlayAudioStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - ring
+        - $ref: '#/components/schemas/RingStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - route_to_ai
+        - $ref: '#/components/schemas/RouteToAiStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - voicemail
+        - $ref: '#/components/schemas/VoicemailStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - end_call
+        - $ref: '#/components/schemas/EndCallStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - business_hours
+        - $ref: '#/components/schemas/BusinessHoursStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - forward
+        - $ref: '#/components/schemas/ForwardStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - send_sms
+        - $ref: '#/components/schemas/SendSmsStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - call_queue
+        - $ref: '#/components/schemas/CallQueueStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - dial_by_extension
+        - $ref: '#/components/schemas/DialByExtensionStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - last_agent
+        - $ref: '#/components/schemas/LastAgentStep'
+      - allOf:
+        - type: object
+          required:
+          - node_type
+          properties:
+            node_type:
+              type: string
+              enum:
+              - call_control
+        - $ref: '#/components/schemas/CallControlStep'
+      description: 'A step''s settings: `node_type`, then the fields that type takes.'
+    ForwardStep:
+      type: object
+      description: Forward the call to an outside number; takes `no_answer_node_id` when nobody answers or the dial fails.
+      required:
+      - phone_number
+      properties:
+        no_answer_node_id:
+          type:
+          - string
+          - 'null'
+        phone_number:
+          type: string
+          description: The E.164 destination number.
+        ring_timeout_seconds:
+          type: integer
+          format: int32
+    HangUpRequest:
+      type: object
+      properties:
+        interrupt:
+          type: boolean
+          description: End everything before it and hang up now.
+      additionalProperties: false
+    HostedAudio:
+      type: object
+      required:
+      - audioUrl
+      properties:
+        audioUrl:
+          type: string
+          description: A public https address.
+      additionalProperties: false
+    KeyResource:
+      type: object
+      required:
+      - id
+      - name
+      - scopes
+      - createdAt
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+          description: What this key is allowed to do. Every other endpoint is gated on one of these.
+    Knowledge:
+      oneOf:
+      - allOf:
+        - $ref: '#/components/schemas/SavedKnowledge'
+        - type: object
+          required:
+          - type
+          properties:
+            type:
+              type: string
+              enum:
+              - saved
+      - allOf:
+        - $ref: '#/components/schemas/TextKnowledge'
+        - type: object
+          required:
+          - type
+          properties:
+            type:
+              type: string
+              enum:
+              - text
+    KnowledgeSourceType:
+      type: string
+      description: '''file'' or ''text''. String column (no check-constraint migration to add kinds); enum at the boundary.'
+      enum:
+      - file
+      - text
+    LastAgentStep:
+      type: object
+      description: Ring the caller's own agent alone, before anything else rings them.
+      properties:
+        announcement:
+          type:
+          - string
+          - 'null'
+          description: Spoken before the ring, `{agent}` standing for their first name; null says nothing.
+        announcement_voice_id:
+          type:
+          - string
+          - 'null'
+          description: The built-in voice the announcement is spoken in; null for the first voice.
+        no_agent_node_id:
+          type:
+          - string
+          - 'null'
+          description: Taken when there is no agent to ring (none found, unreachable, or on another call); null ends the call.
+        no_answer_node_id:
+          type:
+          - string
+          - 'null'
+          description: Taken when the agent was rung and didn't answer; null ends the call.
+        ring_timeout_seconds:
+          type: integer
+          format: int32
+        ringback_sound_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Played to the caller while the agent rings, in place of the number's music while ringing; null plays the number's.
+        scope:
+          $ref: '#/components/schemas/AgentScope'
+        source:
+          $ref: '#/components/schemas/AgentSource'
+        window_days:
+          type: integer
+          format: int32
+          description: How far back a call counts; an assignee counts however old the conversation is.
+    MeResource:
+      type: object
+      required:
+      - workspace
+      properties:
+        key:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/KeyResource'
+            description: The key that signed the call; left out when it acts as a teammate (Ask).
+        person:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/PersonResource'
+            description: Set only when the call acts as one teammate (Ask); a workspace key leaves it out.
+        workspace:
+          $ref: '#/components/schemas/WorkspaceResource'
+    MemberGroupChanges:
+      type: object
+      description: A group's settings; anything left out keeps its value.
+      properties:
+        emoji:
+          type: string
+          description: An emoji for its icon; one is picked when a new group has none.
+        memberUserIds:
+          type: array
+          items:
+            type: string
+          description: The teammates in it, by user id; replaces the whole list.
+        name:
+          type: string
+          description: 1-100 characters; needed to create one.
+    MemberGroupRecipient:
+      type: object
+      description: Everyone in a group.
+      required:
+      - memberGroupId
+      properties:
+        memberGroupId:
+          type: string
+          format: uuid
+          description: From `GET /v1/member-groups`.
+      additionalProperties: false
+    MemberGroupResource:
+      type: object
+      required:
+      - id
+      - name
+      - emoji
+      - memberUserIds
+      properties:
+        emoji:
+          type: string
+        id:
+          type: string
+        memberUserIds:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+    Named:
+      type: object
+      description: Something a step names by id, by the name the team gave it.
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    NumberRecipient:
+      type: object
+      description: A phone outside Ringhouse, billed as a call from your number in `from`.
+      required:
+      - number
+      properties:
+        number:
+          type: string
+          description: In E.164. Its voicemail counts as an answer.
+          example: '+233201234567'
+      additionalProperties: false
+    Page_CallResource:
+      type: object
+      description: What every list endpoint returns.
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - direction
+            - status
+            - missed
+            - isVoicemail
+            - createdAt
+            - hasRecording
+            - hasSummary
+            - hasTranscript
+            properties:
+              createdAt:
+                type: string
+                format: date-time
+              direction:
+                $ref: '#/components/schemas/CallDirection'
+              duration:
+                type:
+                - integer
+                - 'null'
+                format: int32
+                description: Talk time in seconds; null while the call is still up.
+              endedAt:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              from:
+                type:
+                - string
+                - 'null'
+              hasRecording:
+                type: boolean
+                description: Whether the call left a recording, summary or transcript to fetch.
+              hasSummary:
+                type: boolean
+              hasTranscript:
+                type: boolean
+              id:
+                type: string
+              isVoicemail:
+                type: boolean
+              missed:
+                type: boolean
+              numberId:
+                type:
+                - string
+                - 'null'
+                description: Null for a teammate-to-teammate call, which never touches a number.
+              startedAt:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              status:
+                $ref: '#/components/schemas/CallStatus'
+              to:
+                type:
+                - string
+                - 'null'
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          description: Null on the last page; there is no total, because it would be a lie under concurrent writes.
+    Page_KnowledgeSourceResource:
+      type: object
+      description: What every list endpoint returns.
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - description
+            - type
+            - createdAt
+            - updatedAt
+            properties:
+              content:
+                type:
+                - string
+                - 'null'
+                description: A text source's words, as the receptionist reads them. Left out of a list, and of a file source.
+              createdAt:
+                type: string
+                format: date-time
+              description:
+                type: string
+              fileName:
+                type:
+                - string
+                - 'null'
+                description: A file source's file, by name.
+              id:
+                type: string
+              name:
+                type: string
+              type:
+                $ref: '#/components/schemas/KnowledgeSourceType'
+                description: text | file.
+              updatedAt:
+                type: string
+                format: date-time
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          description: Null on the last page; there is no total, because it would be a lie under concurrent writes.
+    Page_MemberGroupResource:
+      type: object
+      description: What every list endpoint returns.
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - emoji
+            - memberUserIds
+            properties:
+              emoji:
+                type: string
+              id:
+                type: string
+              memberUserIds:
+                type: array
+                items:
+                  type: string
+              name:
+                type: string
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          description: Null on the last page; there is no total, because it would be a lie under concurrent writes.
+    Page_NumberResource:
+      type: object
+      description: What every list endpoint returns.
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - phoneNumber
+            - emoji
+            - state
+            - createdAt
+            properties:
+              createdAt:
+                type: string
+                format: date-time
+              emoji:
+                type: string
+              id:
+                type: string
+              name:
+                type:
+                - string
+                - 'null'
+              phoneNumber:
+                type: string
+              state:
+                $ref: '#/components/schemas/PhoneNumberState'
+                description: active | suspended | awaiting_compliance | released.
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          description: Null on the last page; there is no total, because it would be a lie under concurrent writes.
+    Page_SoundResource:
+      type: object
+      description: What every list endpoint returns.
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            description: A clip a step can play, by `sound_id` or `prompt_sound_id`.
+            required:
+            - id
+            - name
+            - saved
+            properties:
+              durationSeconds:
+                type:
+                - integer
+                - 'null'
+                format: int32
+              id:
+                type: string
+              name:
+                type: string
+              saved:
+                type: boolean
+                description: Kept in the Sound Store for reuse; a one-off clip belongs to the step it was made for.
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          description: Null on the last page; there is no total, because it would be a lie under concurrent writes.
+    Page_UserResource:
+      type: object
+      description: What every list endpoint returns.
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - email
+            - role
+            properties:
+              avatarUrl:
+                type:
+                - string
+                - 'null'
+              customRoleId:
+                type:
+                - string
+                - 'null'
+                description: The workspace's own role they hold on top of member, by its id in the roles list; null for none.
+              email:
+                type: string
+              id:
+                type: string
+                description: The user id other resources refer to — a call's answerer, a message's sender.
+              joinedAt:
+                type:
+                - string
+                - 'null'
+                format: date-time
+                description: Null for a membership that predates the column.
+              name:
+                type:
+                - string
+                - 'null'
+              role:
+                $ref: '#/components/schemas/TeamRole'
+                description: owner | admin | supervisor | member.
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          description: Null on the last page; there is no total, because it would be a lie under concurrent writes.
+    Page_VoiceResource:
+      type: object
+      description: What every list endpoint returns.
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            description: A voice a receptionist can speak with.
+            required:
+            - id
+            - name
+            - gender
+            - accent
+            - description
+            - custom
+            properties:
+              accent:
+                type: string
+              custom:
+                type: boolean
+                description: One the workspace made from its own recording.
+              description:
+                type: string
+              gender:
+                type: string
+              id:
+                type: string
+                description: What `voiceId` takes.
+              name:
+                type: string
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          description: Null on the last page; there is no total, because it would be a lie under concurrent writes.
+    ParameterType:
+      type: string
+      description: The kinds of value a model can be asked for; anything richer is a shape we would have to teach three providers.
+      enum:
+      - string
+      - number
+      - boolean
+    Participant:
+      allOf:
+      - $ref: '#/components/schemas/ParticipantPhone'
+      - type: object
+        required:
+        - participantId
+        properties:
+          participantId:
+            type: string
+            description: '`customer` for the person your call is with, or the id `participant.joined` gave you.'
+    ParticipantList:
+      type: object
+      required:
+      - participants
+      properties:
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Participant'
+          description: The customer first, then everyone you rang, in the order they joined.
+    ParticipantPhone:
+      type: object
+      description: The phone they are on, and whose it is.
+      required:
+      - phone
+      properties:
+        phone:
+          $ref: '#/components/schemas/AnsweringPhone'
+        user:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AnsweringUser'
+            description: Null on a shared desk phone, or a number that is no teammate's.
+    Permission:
+      type: string
+      enum:
+      - see_all_numbers
+      - play_recordings
+      - view_team_analytics
+      - edit_call_flows
+      - edit_receptionist
+      - manage_billing
+      - use_ask
+      - manage_numbers
+      - manage_members
+      - manage_team_settings
+      - manage_owners
+    PersonResource:
+      type: object
+      description: The teammate a call acts as, and what their role lets them reach.
+      required:
+      - userId
+      - role
+      - permissions
+      properties:
+        lines:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: The line ids they see; `null` when they see every line.
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+          description: What their role allows; a tool that needs one they lack is refused.
+        role:
+          $ref: '#/components/schemas/TeamRole'
+        userId:
+          type: string
+    PhoneNumberState:
+      type: string
+      description: The single question of whether a number may carry a call; every reason it may not is a variant here.
+      enum:
+      - active
+      - suspended
+      - awaiting_compliance
+      - released
+    PlayAudioStep:
+      type: object
+      description: Play audio, then continue to `next_node_id` if set, otherwise end the call.
+      required:
+      - sound_id
+      properties:
+        delay_ms:
+          type: integer
+          format: int32
+          description: Silence before the clip; 0 plays it the moment the step starts.
+          minimum: 0
+        next_node_id:
+          type:
+          - string
+          - 'null'
+        sound_id:
+          type: string
+          format: uuid
+    PreloadRequest:
+      type: object
+      required:
+      - audio
+      properties:
+        audio:
+          type: array
+          items:
+            $ref: '#/components/schemas/Audio'
+          description: Up to 10, each written as `say` or `play` takes it.
+      additionalProperties: false
+    PublishFlowRequest:
+      type: object
+      required:
+      - expectedVersion
+      - steps
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: The `version` the flow was read at; publishing over a newer one is refused.
+        firstStepId:
+          type:
+          - string
+          - 'null'
+          description: The step calls enter at, by its `id`; leave out to switch the flow off.
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowStep'
+          description: Every step the flow should have; steps left out are removed.
+    Recording:
+      oneOf:
+      - $ref: '#/components/schemas/UploadedSound'
+      - $ref: '#/components/schemas/HostedAudio'
+      description: 'Audio that already exists: uploaded to Ringhouse, or on the customer''s server.'
+    RecordingResource:
+      type: object
+      required:
+      - url
+      properties:
+        duration:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        url:
+          type: string
+    RingRecipient:
+      oneOf:
+      - $ref: '#/components/schemas/UserRecipient'
+      - $ref: '#/components/schemas/MemberGroupRecipient'
+      - $ref: '#/components/schemas/DeskPhoneRecipient'
+      - $ref: '#/components/schemas/NumberRecipient'
+    RingStep:
+      type: object
+      description: Ring teammates, member groups, outside numbers or desk phones, the same targets as a number's ring list. For a greeting, put a `play_audio` step before it.
+      properties:
+        no_answer_node_id:
+          type:
+          - string
+          - 'null'
+          description: Taken when nobody answers in time or everyone declines; null ends the call.
+        ring_strategy:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/RingStrategy'
+            description: How the targets ring; null rings them one after another, as `sequential`.
+        ring_timeout_seconds:
+          type: integer
+          format: int32
+        ringback_sound_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Played to the caller while this step rings, in place of the number's music while ringing; null plays the number's.
+        sticky_agent:
+          type: boolean
+          description: Ring this caller's last-answering agent (within the team's sticky window) first when set.
+        sticky_agent_on_failure:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/StickyAgentOnFailure'
+            description: What to do if the sticky agent doesn't answer; by default the step's targets ring next.
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/RingTargetEntry'
+    RingStrategy:
+      type: string
+      enum:
+      - sequential
+      - random
+      - simultaneous
+    RingTargetEntry:
+      allOf:
+      - $ref: '#/components/schemas/RingTargetRef'
+      - type: object
+        properties:
+          ring_timeout_seconds:
+            type:
+            - integer
+            - 'null'
+            format: int32
+      description: A ring target, and how many seconds it rings when that differs from the step.
+    RingTargetRef:
+      oneOf:
+      - type: object
+        required:
+        - user_id
+        - kind
+        properties:
+          kind:
+            type: string
+            enum:
+            - user
+          user_id:
+            type: string
+            format: uuid
+      - type: object
+        required:
+        - member_group_id
+        - kind
+        properties:
+          kind:
+            type: string
+            enum:
+            - member_group
+          member_group_id:
+            type: string
+            format: uuid
+      - type: object
+        required:
+        - pstn_number
+        - kind
+        properties:
+          kind:
+            type: string
+            enum:
+            - pstn
+          pstn_number:
+            type: string
+      - type: object
+        required:
+        - sip_device_id
+        - kind
+        properties:
+          kind:
+            type: string
+            enum:
+            - desk_phone
+          sip_device_id:
+            type: string
+            format: uuid
+      description: 'Who a ring step rings, by `kind`: a teammate, a member group, an outside number in E.164, or a desk phone.'
+    RouteToAiStep:
+      type: object
+      description: Hand the call to the number's AI receptionist.
+      properties:
+        first_message:
+          type:
+          - string
+          - 'null'
+          description: Said in place of its usual opening line.
+    SavedKnowledge:
+      type: object
+      description: Knowledge already in your workspace, text or a file. The key needs the `knowledge:read` scope.
+      required:
+      - id
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: From `GET /v1/knowledge-sources`.
+    SendSmsStep:
+      type: object
+      description: Text the caller (from the number handling the call), then continue to `next_node_id`.
+      required:
+      - body
+      properties:
+        body:
+          type: string
+        next_node_id:
+          type:
+          - string
+          - 'null'
+    SigningSecret:
+      type: object
+      required:
+      - signingSecret
+      properties:
+        signingSecret:
+          type: string
+          description: Checks that a request to your `controlUrl` came from us, in the Standard Webhooks scheme.
+    SoundFormat:
+      type: string
+      description: How sound is written, both ways. One channel.
+      enum:
+      - pcmu_8000
+      - pcm_16000
+      - pcm_24000
+    SoundResource:
+      type: object
+      description: A clip a step can play, by `sound_id` or `prompt_sound_id`.
+      required:
+      - id
+      - name
+      - saved
+      properties:
+        durationSeconds:
+          type:
+          - integer
+          - 'null'
+          format: int32
+        id:
+          type: string
+        name:
+          type: string
+        saved:
+          type: boolean
+          description: Kept in the Sound Store for reuse; a one-off clip belongs to the step it was made for.
+    SpecialDate:
+      type: object
+      required:
+      - start_date
+      - end_date
+      properties:
+        closed_all_day:
+          type: boolean
+        end_date:
+          type: string
+          format: date
+          description: The last day it covers; equal to `start_date` for a single day.
+        every_year:
+          type: boolean
+          description: Comes back on the same days each year, e.g. Christmas; a moving holiday is added per year.
+        from_time:
+          type:
+          - string
+          - 'null'
+          description: Opening and closing on the day when not closed; a range may wrap midnight, as a weekday's does.
+          example: 10:00:00
+        name:
+          type:
+          - string
+          - 'null'
+          description: What the business calls it; the list shows the date when absent.
+        start_date:
+          type: string
+          format: date
+        to_time:
+          type:
+          - string
+          - 'null'
+          example: 14:00:00
+    Speech:
+      type: object
+      description: Words we speak.
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          description: Up to 1000 characters.
+        voice:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Voice'
+            description: Leave out to use the call's voice.
+      additionalProperties: false
+    SpeechSpeed:
+      type: string
+      description: How fast words are spoken, from slower to faster.
+      enum:
+      - slower
+      - a_little_slower
+      - normal
+      - a_little_faster
+      - faster
+    StartCallRequest:
+      type: object
+      required:
+      - from
+      - to
+      - controlUrl
+      properties:
+        controlUrl:
+          type: string
+          description: 'The public https address of your server. We POST every event of the call here; answer 200. A workspace with call costs turned on also gets `call.cost` after `call.ended`: the total in dollars and what it is made of.'
+          example: https://example.com/ringhouse
+        failoverUrl:
+          type:
+          - string
+          - 'null'
+          description: Your second server. If the first fails to take an event, this one gets it, and every later event of the call. Both check requests with the same signing secret.
+          example: https://backup.example.com/ringhouse
+        fallback:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Audio'
+            description: Played before we hang up if your server cannot be reached, or sends nothing for 30 seconds.
+        from:
+          type: string
+          description: 'The number to call from: its id, or the number itself in E.164.'
+        metadata:
+          type:
+          - object
+          - 'null'
+          description: Anything you like, up to 4 KB. It comes back with every event.
+        preloadAudio:
+          type: array
+          items:
+            $ref: '#/components/schemas/Audio'
+          description: Sounds to get ready while the phone rings, up to 10, so they start without a wait. Later, send the same words, `audioUrl` or `soundId` in a command. We make them even if nobody answers.
+        record:
+          type: boolean
+          description: Record the call. A line set to record every call does so either way.
+        ringSeconds:
+          type: integer
+          format: int32
+          description: How long to let it ring, 5 to 120 seconds.
+          minimum: 0
+        to:
+          type: string
+          description: The number to call, in E.164.
+          example: '+233201234567'
+        voice:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/Voice'
+            description: The voice for speech that does not name one.
+      additionalProperties: false
+    StartedCall:
+      type: object
+      required:
+      - callId
+      properties:
+        callId:
+          type: string
+          format: uuid
+    StickyAgentOnFailure:
+      type: string
+      enum:
+      - fallthrough
+      - endcall
+    StopRequest:
+      type: object
+      properties:
+        commandId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The one command to end. Leave out to end them all.
+      additionalProperties: false
+    SummaryResource:
+      type: object
+      required:
+      - summary
+      properties:
+        summary:
+          type: string
+    TeamRole:
+      type: string
+      enum:
+      - owner
+      - admin
+      - supervisor
+      - member
+    TextKnowledge:
+      type: object
+      description: Facts for this call only.
+      required:
+      - content
+      properties:
+        content:
+          type: string
+          description: Up to 20,000 characters.
+          example: We are open 8 to 5, Monday to Friday.
+    ToolParameter:
+      type: object
+      description: One value the tool takes.
+      required:
+      - name
+      properties:
+        description:
+          type: string
+          description: What this value is; the receptionist has nothing else to go on.
+        example:
+          type:
+          - string
+          - 'null'
+          description: An example value, shown to the receptionist.
+        kind:
+          $ref: '#/components/schemas/ParameterType'
+        name:
+          type: string
+          description: The JSON key the receptionist fills in, and the key it is sent under.
+        required:
+          type: boolean
+          description: The call is not made until the receptionist has it.
+    TranscriptResource:
+      type: object
+      required:
+      - text
+      - segments
+      properties:
+        segments:
+          type: array
+          items: {}
+          description: Diarized segments when the provider gave us them; empty when it only gave us text.
+        text:
+          type: string
+          description: What was said, start to finish.
+    TransferTool:
+      type: object
+      description: Someone the person can ask for. The AI says it is connecting them and leaves; you get `ai.ended` with this in `transferTo`, and send the `ring`.
+      required:
+      - name
+      - to
+      properties:
+        name:
+          type: string
+          description: What the AI calls them, such as "Billing".
+          example: Billing
+        to:
+          type: array
+          items:
+            $ref: '#/components/schemas/RingRecipient'
+          description: Who that is, as in `ring`.
+    UploadedSound:
+      type: object
+      required:
+      - soundId
+      properties:
+        soundId:
+          type: string
+          format: uuid
+      additionalProperties: false
+    UserRecipient:
+      type: object
+      description: One teammate, on every device they use.
+      required:
+      - userId
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: From `GET /v1/users`.
+      additionalProperties: false
+    Voice:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: string
+          description: From `GET /v1/voices`. One we don't know speaks in the default voice.
+        speed:
+          $ref: '#/components/schemas/SpeechSpeed'
+      additionalProperties: false
+    VoicemailGreetingResource:
+      type: object
+      required:
+      - id
+      - name
+      - maxRecordingSeconds
+      properties:
+        greetingSoundId:
+          type:
+          - string
+          - 'null'
+          description: The sound played before the beep; null plays the default greeting.
+        id:
+          type: string
+        maxRecordingSeconds:
+          type: integer
+          format: int32
+        name:
+          type: string
+    VoicemailStep:
+      type: object
+      description: Send the caller to voicemail; falls back to the team's default greeting when unset.
+      properties:
+        voicemail_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: A greeting, from `GET /v1/voicemail-greetings`; null for the team's default.
+    WebhookTool:
+      type: object
+      description: Something the AI looks up or does on your server while they talk. We POST the parameters with `caller_number`, `called_number` and `call_id`, and it reads your answer, up to 2,000 characters. Each request has your workspace's custom tools secret, shown in the app, in `X-Ringhouse-Secret`, so the key needs the `receptionist:write` scope.
+      required:
+      - name
+      - description
+      - url
+      properties:
+        description:
+          type: string
+          description: When the AI should use it.
+          example: When they ask how much they owe
+        name:
+          type: string
+          example: Check balance
+        parameters:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolParameter'
+          description: The values the AI fills in, up to 10.
+        url:
+          type: string
+          description: A public https address.
+    WhenTheyLeave:
+      type: string
+      enum:
+      - hang_up
+      - continue
+    WorkspaceResource:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+  responses:
+    Forbidden:
+      description: The key lacks the scope for this call
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    Invalid:
+      description: The request doesn't fit; `field` names what to fix
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    NotFound:
+      description: Nothing with that id in this workspace
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    RateLimited:
+      description: Too many requests; retry after the Retry-After header's seconds. Placing a call can also give `call_limit_reached`, which has no such header
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    ServerError:
+      description: Something broke on our side; safe to retry
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    Unauthorized:
+      description: The key is missing, malformed or revoked
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    Unavailable:
+      description: The API is switched off for this workspace
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+  securitySchemes:
+    api_key:
+      type: http
+      scheme: bearer
+      description: 'Your API key, as `Authorization: Bearer rh_live_…`'
+tags:
+- name: me
+  description: Who this key is, and what it may do
+- name: users
+  description: The people in the workspace, and inviting, re-roling or removing them
+- name: numbers
+  description: The phone numbers a workspace holds
+- name: call flows
+  description: What happens when a number is called
+- name: calls
+  description: Call history, recordings, summaries and transcripts
+- name: knowledge
+  description: What the AI receptionists answer from
