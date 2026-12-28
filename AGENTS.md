@@ -151,6 +151,22 @@ The ended events all have `commandId` and `reason`. Any of them can be `interrup
 - Voicemail counts as an answer, and nothing tells you it was one. Before you say anything private, ask for a key press.
 - `interrupt` goes next to the command's own fields, though a strict validator may refuse it. The API takes it.
 
+### Sounds and voices
+
+Speech takes a moment to make the first time, and the caller hears silence meanwhile. To avoid that:
+
+- **Preload it.** On a call you place, put what you will say in `preloadAudio`, and it is made while the phone rings. On an incoming call, send `/preload` before you answer. `support-line` and `outbound-reminders` show both. At most 10 sounds a request and 50 a call.
+- **Repeat it exactly.** Speech is kept for an hour and shared by all your calls, but only for the same words in the same voice. So say what changes, such as a name, on its own, and keep the rest the same: "Hello Kofi." and then the menu.
+- A file from your own server is kept for ten minutes. After you change it, give it a new address.
+- For words that never change, `POST /v1/sounds/speech` with `"saved": true` makes a sound you keep (scope `call_flows:write`). Play it by its `soundId`.
+
+`GET /v1/voices` lists the voices you can pass, with each one's `id`, `name`, `gender`, `accent` and `description`. Show the person a few and let them choose. Send `"voice": { "id": "…" }`:
+
+- in `POST /v1/calls`, for all speech on a call you place
+- in a `say`, or next to `text` in a `prompt` or `waitingAudio`, for those words only. An incoming call has no voice of its own, so send it each time, in the `preload` too.
+
+An unknown `id` is not an error: you get the default voice. So check it against the list.
+
 ### Webhook tools for an AI
 
 The AI calls your `url` while it talks. This is not an event: it has no signature, and `serve()` in the library answers it `401`. Give it its own small server on another port or address.

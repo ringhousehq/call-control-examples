@@ -272,6 +272,8 @@ export class PretendCall {
       void this.pickUp();
       return [204];
     }
+    // Not a command: nothing is played, and no event follows.
+    if (command === "preload") return [204];
     if (command.startsWith("participants/")) return this.remove(command.split("/")[1]);
     if (this.state !== "answered") {
       this.mistakes.push(`${words}: before the call was answered`);
@@ -295,7 +297,7 @@ export class PretendCall {
   /** They missed our first answer to this request. */
   private answerAgain(command: string, key: string): [number, object?] {
     if (this.state === "ended") return refuse(409, "call_ended");
-    if (command === "answer") return [204];
+    if (command === "answer" || command === "preload") return [204];
     const commandId = this.heardRequests.get(key);
     // A person we hung up on the first time is no longer there.
     return commandId ? [200, { commandId, status: "started" }] : refuse(404, "not_found");

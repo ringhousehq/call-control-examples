@@ -1260,6 +1260,40 @@ paths:
       security:
       - api_key:
         - call_flows:read
+  /v1/sounds/speech:
+    post:
+      tags:
+      - call flows
+      summary: Turn text into a clip a step can play.
+      operationId: create_speech
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSpeechRequest'
+        required: true
+      responses:
+        '201':
+          description: The clip, ready for a step to play
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SoundResource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security:
+      - api_key:
+        - call_flows:write
   /v1/users:
     get:
       tags:
@@ -2047,6 +2081,32 @@ components:
       enum:
       - started
       - queued
+    CreateSpeechRequest:
+      type: object
+      required:
+      - text
+      properties:
+        name:
+          type:
+          - string
+          - 'null'
+          description: What the team calls it, e.g. "Welcome"; its opening words when left out.
+        saved:
+          type: boolean
+          description: Keep it in the Sound Store for reuse; otherwise it belongs to the step that plays it.
+        speed:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/SpeechSpeed'
+            description: How fast it is spoken; leave out for the voice's own pace.
+        text:
+          type: string
+          description: What the clip says, up to 1000 characters.
+        voiceId:
+          type:
+          - string
+          - 'null'
+          description: A voice a receptionist offers, such as a cloned one; leave out, or send one it doesn't know, for the default voice.
     DayOfWeek:
       type: string
       enum:

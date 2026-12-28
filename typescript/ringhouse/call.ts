@@ -12,6 +12,7 @@ import type {
   Nullable,
   Ring,
   Sound,
+  Voice,
 } from "./types.ts";
 
 type CommandName = "say" | "play" | "gather" | "ring" | "ai" | "stream" | "hang_up";
@@ -57,7 +58,20 @@ export class Call {
     await this.events.wait(ANSWERED);
   }
 
-  say = (text: string) => this.command("say", { text });
+  /**
+   * Get sounds ready, so they start without a wait when you use the same ones later. Works before you answer too.
+   * If it fails, they are made when you use them, as usual.
+   */
+  async preload(sounds: Sound[]): Promise<void> {
+    try {
+      await this.post("preload", { audio: sounds });
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      console.error(error.message);
+    }
+  }
+
+  say = (text: string, voice?: Voice) => this.command("say", { text, voice });
   play = (sound: Sound) => this.command("play", sound);
   gather = (options: Gather) => this.command("gather", options);
   ring = (options: Ring) => this.command("ring", options);

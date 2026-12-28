@@ -5,15 +5,19 @@ import { group, serve, setting, teammate } from "../ringhouse/index.ts";
 const onDuty = await teammate(setting("TEAMMATE_EMAIL"));
 const team = await group(setting("TEAM_GROUP"));
 
+const menu = { text: "To talk to someone, press 1. For our opening hours, press 2." };
 const waitingAudio = { text: "Thank you for waiting. We are finding someone for you." };
 
 async function support(call: Call) {
+  const greeting = call.contact ? `Hello ${call.contact.firstName}.` : "Welcome to Acme.";
+  // Made while it still rings, so nobody waits for our voice.
+  await call.preload([{ text: greeting }, menu, waitingAudio]);
   await call.answer();
-  await call.say(call.contact ? `Hello ${call.contact.firstName}.` : "Welcome to Acme.");
+  await call.say(greeting);
 
   while (true) {
     const { keys } = await call.gather({
-      prompt: { text: "To talk to someone, press 1. For our opening hours, press 2." },
+      prompt: menu,
       invalidPrompt: { text: "Sorry, that is not a choice." },
       validKeys: "12",
       maxTries: 3,

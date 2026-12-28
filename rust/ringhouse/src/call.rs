@@ -75,8 +75,26 @@ impl Call {
         Ok(())
     }
 
+    /// Get sounds ready, so they start without a wait when you use the same ones later. Works before you answer too.
+    /// If it fails, they are made when you use them, as usual.
+    pub async fn preload(&self, sounds: Value) -> Result<()> {
+        match self.post("preload", json!({ "audio": sounds })).await {
+            Err(e) if api::was_refused(&e) => {
+                eprintln!("{e}");
+                Ok(())
+            }
+            answer => answer.map(|_| ()),
+        }
+    }
+
     pub async fn say(&mut self, text: &str) -> Result<CommandEnded> {
         self.command("say", json!({ "text": text })).await
+    }
+
+    /// Speak in this voice, such as `{ "id": "…" }`, from `GET /v1/voices`.
+    pub async fn say_in_voice(&mut self, text: &str, voice: Value) -> Result<CommandEnded> {
+        self.command("say", json!({ "text": text, "voice": voice }))
+            .await
     }
 
     pub async fn play(&mut self, sound: Value) -> Result<CommandEnded> {

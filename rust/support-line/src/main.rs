@@ -4,6 +4,9 @@ use anyhow::Result;
 use ringhouse::{Call, EndReason, group, serve, setting, teammate};
 use serde_json::{Value, json};
 
+const MENU: &str = "To talk to someone, press 1. For our opening hours, press 2.";
+const WAITING: &str = "Thank you for waiting. We are finding someone for you.";
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let on_duty = teammate(&setting("TEAMMATE_EMAIL")?).await?;
@@ -18,17 +21,20 @@ async fn main() -> Result<()> {
 }
 
 async fn support(mut call: Call, on_duty: Value, team: Value) -> Result<()> {
-    call.answer().await?;
     let greeting = match &call.contact {
         Some(contact) => format!("Hello {}.", contact.first_name),
         None => "Welcome to Acme.".to_string(),
     };
+    // Made while it still rings, so nobody waits for our voice.
+    call.preload(json!([{ "text": greeting }, { "text": MENU }, { "text": WAITING }]))
+        .await?;
+    call.answer().await?;
     call.say(&greeting).await?;
 
     loop {
         let gathered = call
             .gather(json!({
-                "prompt": { "text": "To talk to someone, press 1. For our opening hours, press 2." },
+                "prompt": { "text": MENU },
                 "invalidPrompt": { "text": "Sorry, that is not a choice." },
                 "validKeys": "12",
                 "maxTries": 3,
@@ -49,7 +55,7 @@ async fn support(mut call: Call, on_duty: Value, team: Value) -> Result<()> {
 
 /// Try the person on duty, then the whole team, then offer to call back.
 async fn find_someone(mut call: Call, on_duty: Value, team: Value) -> Result<()> {
-    let waiting = json!({ "text": "Thank you for waiting. We are finding someone for you." });
+    let waiting = json!({ "text": WAITING });
 
     let first = call
         .ring(json!({ "to": [on_duty], "ringSeconds": 15, "waitingAudio": waiting }))

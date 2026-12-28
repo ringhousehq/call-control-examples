@@ -3,7 +3,13 @@
 export type Nullable<T> = T | null;
 
 /** Anything a person can hear: words we speak, a file on your server, or a sound you uploaded. */
-export type Sound = { text: string } | { audioUrl: string } | { soundId: string };
+export type Sound = { text: string; voice?: Voice } | { audioUrl: string } | { soundId: string };
+
+/** From `GET /v1/voices`. Leave it out for the call's own voice. */
+export type Voice = {
+  id: string;
+  speed?: "slower" | "a_little_slower" | "normal" | "a_little_faster" | "faster";
+};
 
 /** Someone to ring. */
 export type Recipient =
@@ -72,7 +78,10 @@ export type PlaceCall = {
   record?: boolean;
   /** Comes back with every event. */
   metadata?: Record<string, unknown>;
+  /** Made while the phone rings, so they start without a wait. */
   preloadAudio?: Sound[];
+  /** For all speech on this call that names no other. */
+  voice?: Voice;
   failoverUrl?: string;
   fallback?: Sound;
 };

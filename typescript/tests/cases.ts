@@ -68,7 +68,7 @@ const support: Case[] = [
   {
     name: "the person on duty answers",
     script: inbound({ keys: ["1"], rings: [{ leavesAfterMs: 100 }] }),
-    commands: ["answer", "say: Welcome to Acme.", MENU, "ring: ama"],
+    commands: ["preload", "answer", "say: Welcome to Acme.", MENU, "ring: ama"],
   },
   {
     name: "someone we know hears their name and the opening hours, then the team answers",
@@ -78,7 +78,7 @@ const support: Case[] = [
       rings: ["declined", { leavesAfterMs: 100 }],
     }),
     commands: [
-      "answer",
+      "preload", "answer",
       "say: Hello Kofi.",
       MENU,
       "say: We are open from 8 to 5, Monday to Friday.",
@@ -92,7 +92,7 @@ const support: Case[] = [
     name: "nobody is free, so they leave a number",
     script: inbound({ keys: ["1", "0201234567"], rings: ["nobody_available", "no_answer"] }),
     commands: [
-      "answer",
+      "preload", "answer",
       "say: Welcome to Acme.",
       MENU,
       "ring: ama",
@@ -106,7 +106,7 @@ const support: Case[] = [
   {
     name: "they press nothing",
     script: inbound(),
-    commands: ["answer", "say: Welcome to Acme.", MENU, "say: Goodbye.", "hang_up"],
+    commands: ["preload", "answer", "say: Welcome to Acme.", MENU, "say: Goodbye.", "hang_up"],
   },
 ].map((it) => ({ app: "support-line", ...it }));
 
