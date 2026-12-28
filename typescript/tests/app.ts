@@ -9,6 +9,7 @@ import { PretendRinghouse, type Script, type Trouble } from "./pretend-ringhouse
 export const LANGUAGES = ["TypeScript", "Rust"] as const;
 export type Language = (typeof LANGUAGES)[number];
 export type AppName =
+  | "announcements"
   | "outbound-reminders"
   | "support-line"
   | "ai-assistant"
@@ -45,8 +46,11 @@ export class App {
     name: AppName,
     placed?: Script,
     troubleForPlaced: Trouble = {},
+    lines: { limit?: number; linesTakenFirst?: number; env?: Record<string, string> } = {},
   ): Promise<App> {
     const ringhouse = new PretendRinghouse();
+    ringhouse.limit = lines.limit ?? null;
+    ringhouse.linesTakenFirst = lines.linesTakenFirst ?? 0;
     if (placed) ringhouse.scriptForPlaced = placed;
     ringhouse.troubleForPlaced = troubleForPlaced;
     const api = await ringhouse.start();
@@ -60,6 +64,8 @@ export class App {
       RINGHOUSE_API_KEY: "pretend",
       RINGHOUSE_NUMBER: "+233300000002",
       CUSTOMER_NUMBER: "+233200000001",
+      CUSTOMER_NUMBERS: "+233200000001",
+      CHECK_EVERY_SECONDS: "0.05",
       RIDER_NUMBER: "+233200000003",
       SUPERVISOR_NUMBER: "+233200000004",
       SUPERVISOR_AFTER_SECONDS: "1",
@@ -67,6 +73,7 @@ export class App {
       TEAM_GROUP: "Support",
       BACKUP_URL: "",
       NODE_OPTIONS: `--expose-gc --import ${ROOT}typescript/tests/report-memory.ts`,
+      ...lines.env,
     });
     await app.run();
     return app;

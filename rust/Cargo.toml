@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["ringhouse", "outbound-reminders", "support-line", "ai-assistant", "delivery-dispatch"]
+members = ["ringhouse", "announcements", "outbound-reminders", "support-line", "ai-assistant", "delivery-dispatch"]
 
 [workspace.dependencies]
 ringhouse = { path = "ringhouse" }

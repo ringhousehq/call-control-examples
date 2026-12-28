@@ -8,7 +8,7 @@ import { WebSocketServer } from "ws";
 import { Call } from "./call.ts";
 import { CallEnded } from "./events.ts";
 import { streamOpened } from "./stream.ts";
-import type { CallEvent, Nullable, PlaceCall, Recipient } from "./types.ts";
+import type { CallEvent, Capacity, Nullable, PlaceCall, Recipient } from "./types.ts";
 
 const API = process.env.RINGHOUSE_API_URL ?? "https://api.ringhouse.app";
 const PORT = Number(process.env.PORT ?? 3000);
@@ -28,7 +28,7 @@ export function setting(name: string): string {
 
 /** Ringhouse refused a request. */
 export class ApiError extends Error {
-  /** Such as `call_ended`. Branch on this, not on the message. */
+  /** Such as `call_ended` or `call_limit_reached`. Branch on this, not on the message. */
   readonly code?: string;
 
   constructor(message: string, code?: string) {
@@ -93,6 +93,11 @@ export function placeCall(call: PlaceCall): Promise<{ callId: string }> {
     controlUrl: setting("PUBLIC_URL"),
     ...call,
   });
+}
+
+/** How many calls you are on now, and how many you may be. */
+export function getCapacity(): Promise<Capacity> {
+  return api("GET", "/v1/calls/capacity");
 }
 
 type Page<Item> = { data: Item[] };

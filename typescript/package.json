@@ -4,6 +4,7 @@
   "type": "module",
   "engines": { "node": ">=22.18" },
   "scripts": {
+    "announcements": "node --env-file=../.env announcements/index.ts",
     "outbound-reminders": "node --env-file=../.env outbound-reminders/index.ts",
     "support-line": "node --env-file=../.env support-line/index.ts",
     "ai-assistant": "node --env-file=../.env ai-assistant/index.ts",

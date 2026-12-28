@@ -181,5 +181,23 @@ const reminders: Case[] = [
   },
 ].map((it) => ({ app: "outbound-reminders", ...it }));
 
-export const CASES: Case[] = [...delivery, ...support, ...assistant, ...reminders];
+const announcements: Case[] = [
+  {
+    app: "announcements",
+    name: "they hear the message",
+    script: outbound(),
+    commands: [
+      "say: Hello, this is Acme. The ring road is closed today, so please plan another way. Goodbye.",
+      "hang_up",
+    ],
+  },
+];
+
+export const CASES: Case[] = [
+  ...delivery,
+  ...support,
+  ...assistant,
+  ...reminders,
+  ...announcements,
+];
 export const APPS: AppName[] = [...new Set(CASES.map((it) => it.app))];

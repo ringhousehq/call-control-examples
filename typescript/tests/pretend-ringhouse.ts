@@ -58,6 +58,12 @@ export class PretendRinghouse {
   /** What the calls your server places do. */
   scriptForPlaced: Script = { direction: "outbound" };
   troubleForPlaced: Trouble = {};
+  /** How many calls your plan allows at once. */
+  limit: number | null = null;
+  /** This often, someone else takes the last line just before your call. */
+  linesTakenFirst = 0;
+  /** The most calls that were ever up at once. */
+  busiest = 0;
   appUrl = "";
   /** How long your server took to answer each event, in milliseconds. */
   readonly answerTimes: number[] = [];
@@ -126,6 +132,10 @@ export class PretendRinghouse {
     response.end(answer && JSON.stringify(answer));
   }
 
+  private get running(): number {
+    return [...this.calls.values()].filter((call) => !call.isOver).length;
+  }
+
   private findTrouble(path: string): Trouble {
     if (path === "/v1/calls") return this.troubleForPlaced;
     return this.calls.get(path.split("/")[3])?.trouble ?? {};
@@ -139,12 +149,20 @@ export class PretendRinghouse {
         return [200, { data: [{ id: "ama", email: "ama@acme.example" }] }];
       case "/v1/member-groups":
         return [200, { data: [{ id: "support", name: "Support" }] }];
+      case "/v1/calls/capacity":
+        return [200, { running: this.running, limit: this.limit }];
       case "/v1/calls": {
         const earlier = this.placed.find((placed) => placed.key === key);
         if (earlier) return [201, { callId: earlier.call.id }];
+        const lineTaken = this.linesTakenFirst > 0;
+        if (lineTaken) this.linesTakenFirst--;
+        if (lineTaken || this.running >= (this.limit ?? Infinity)) {
+          return refuse(429, "call_limit_reached");
+        }
         const script = { ...this.scriptForPlaced, metadata: body.metadata };
         const call = this.call(script, this.troubleForPlaced);
         this.placed.push({ body, call, key });
+        this.busiest = Math.max(this.busiest, this.running);
         void call.begin();
         return [201, { callId: call.id }];
       }
@@ -226,6 +244,10 @@ export class PretendCall {
       await this.tell("call.ringing");
       await this.pickUp();
     }
+  }
+
+  get isOver(): boolean {
+    return this.state === "ended";
   }
 
   /** Hang up, as the person on the call. */

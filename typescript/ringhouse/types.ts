@@ -77,6 +77,13 @@ export type PlaceCall = {
   fallback?: Sound;
 };
 
+export type Capacity = {
+  /** Calls up right now, both ways, ringing ones included. */
+  running: number;
+  /** Null when there is no limit. */
+  limit: Nullable<number>;
+};
+
 export type Contact = { firstName: string; lastName: string };
 
 type EventOf<Type extends string, Fields = {}> = {

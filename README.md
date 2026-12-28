@@ -2,11 +2,12 @@
 
 Control live phone calls from your own server with [Ringhouse](https://ringhouse.app). Your server hears what happens on a call, and sends back what to do next: speak, ask for a key press, ring your team, or bring in an AI.
 
-There are five small apps, written in **TypeScript** and in **Rust** (`stream-audio` is only in TypeScript for now):
+There are six small apps, written in **TypeScript** and in **Rust** (`stream-audio` is only in TypeScript for now):
 
 | App | What it does | What it shows |
 |---|---|---|
 | `outbound-reminders` | Calls customers about an appointment. They press 1 to confirm, or 2 to talk to someone | Placing calls, key presses, ringing a group, recording, cost, a backup server |
+| `announcements` | Calls a list of people with one message | Staying within your plan's calls at once, waiting for a free line, keeping lines free for people calling in |
 | `support-line` | Answers customers, greets them by name, and finds someone to help | Incoming calls, menus, waiting messages, trying one person and then a group |
 | `ai-assistant` | An AI talks to callers, and passes them to a person when asked | An AI described in code, with its voice, knowledge and tools; handing over; what to do when nobody is free |
 | `delivery-dispatch` | Connects a customer with their rider, brings in a supervisor, then asks for a rating | Outside phones, several people on one call, removing someone, keeping the customer on |
@@ -26,7 +27,7 @@ You need a Ringhouse workspace with Call Control turned on, and a phone number i
    Put the `https://` address it prints in `.env` as `PUBLIC_URL`.
 3. For `support-line`, `ai-assistant` and `stream-audio`, open your number's call flow in Ringhouse, add a **Call Control** step, give it the same address, and publish.
 
-`outbound-reminders` and `delivery-dispatch` call the phones in your `.env` as soon as they start. Calls are billed as usual.
+`outbound-reminders`, `announcements` and `delivery-dispatch` call the phones in your `.env` as soon as they start. Calls are billed as usual.
 
 ## Run one
 
@@ -74,6 +75,14 @@ The `ringhouse` folder makes that work. It is short, and yours to copy:
 - It waits for one exact event: this command ending, or this person leaving. Events that come early are kept until you ask.
 - If the connection drops, it sends the command again. Each command has an `Idempotency-Key`, so Ringhouse does it once and nobody hears the same words twice.
 - It ignores an event it has already heard, since Ringhouse sends one again if your server was slow to answer.
+
+## Calls at once
+
+Your plan sets how many calls you can be on at the same time. Calls in both directions count, from the moment they ring.
+
+- `getCapacity()` tells you how many are `running`, and your `limit`.
+- If you place one too many, nobody is rung and you get the error `call_limit_reached`. Try again when a call ends.
+- While you are at the limit, people who call you hear a busy tone. So leave some lines free, as `announcements` does.
 
 ## Before you use this for real
 

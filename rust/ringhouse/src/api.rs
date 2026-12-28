@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use reqwest::{Client, Method, Request, StatusCode};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::time::sleep;
 use uuid::Uuid;
@@ -39,7 +40,7 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-/// Whether Ringhouse refused with this code, such as `call_ended`.
+/// Whether Ringhouse refused with this code, such as `call_ended` or `call_limit_reached`.
 pub fn has_code(e: &anyhow::Error, code: &str) -> bool {
     e.downcast_ref::<Refused>().is_some_and(|refused| {
         let answer = serde_json::from_str::<Value>(&refused.answer).unwrap_or_default();
@@ -112,6 +113,19 @@ pub async fn place_call(mut call: Value) -> Result<()> {
     call["controlUrl"] = setting("PUBLIC_URL")?.into();
     post("/v1/calls", call).await?;
     Ok(())
+}
+
+/// How many calls you are on now, and how many you may be.
+#[derive(Debug, Deserialize)]
+pub struct Capacity {
+    /// Calls up right now, both ways, ringing ones included.
+    pub running: u32,
+    /// None when there is no limit.
+    pub limit: Option<u32>,
+}
+
+pub async fn get_capacity() -> Result<Capacity> {
+    Ok(serde_json::from_value(get("/v1/calls/capacity").await?)?)
 }
 
 /// A teammate, as someone to ring.
