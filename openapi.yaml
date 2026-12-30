@@ -2913,11 +2913,12 @@ components:
           description: Null on the last page; there is no total, because it would be a lie under concurrent writes.
     ParameterType:
       type: string
-      description: The kinds of value a model can be asked for; anything richer is a shape we would have to teach three providers.
+      description: 'The kinds of value a model can be asked for. A list is one level deep: its entries hold plain values, never another list.'
       enum:
       - string
       - number
       - boolean
+      - list
     Participant:
       allOf:
       - $ref: '#/components/schemas/ParticipantPhone'
@@ -3395,6 +3396,23 @@ components:
           type: string
           description: Up to 20,000 characters.
           example: We are open 8 to 5, Monday to Friday.
+    ListField:
+      type: object
+      description: One value in each entry of a list.
+      required:
+      - name
+      properties:
+        description:
+          type: string
+          description: What this value is; the receptionist has nothing else to go on.
+        kind:
+          $ref: '#/components/schemas/ParameterType'
+        name:
+          type: string
+          description: The JSON key inside each entry.
+        required:
+          type: boolean
+          description: Every entry must have it.
     ToolParameter:
       type: object
       description: One value the tool takes.
@@ -3409,6 +3427,11 @@ components:
           - string
           - 'null'
           description: An example value, shown to the receptionist.
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListField'
+          description: What each entry of a list holds; empty for every other kind.
         kind:
           $ref: '#/components/schemas/ParameterType'
         name:

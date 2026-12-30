@@ -6,6 +6,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { PretendRinghouse, type Script, type Trouble } from "./pretend-ringhouse.ts";
 
+/** What the pretend Ringhouse sends with each question from an AI. */
+export const TOOLS_SECRET = "pretend-tools-secret";
+
 export const LANGUAGES = ["TypeScript", "Rust"] as const;
 export type Language = (typeof LANGUAGES)[number];
 export type AppName =
@@ -15,6 +18,7 @@ export type AppName =
   | "ai-assistant"
   | "delivery-dispatch"
   | "stream-audio"
+  | "food-orders"
   | "tests/unawaited";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -27,6 +31,11 @@ export class App {
   readonly ringhouse: PretendRinghouse;
   private readonly env: Record<string, string>;
   private process?: ChildProcess;
+
+  /** Where the app answers an AI's tools. */
+  get toolsUrl(): string {
+    return `http://127.0.0.1:${this.env.TOOLS_PORT}`;
+  }
 
   private constructor(
     language: Language,
@@ -55,6 +64,7 @@ export class App {
     ringhouse.troubleForPlaced = troubleForPlaced;
     const api = await ringhouse.start();
     const port = await freePort();
+    const toolsPort = await freePort();
     ringhouse.appUrl = `http://127.0.0.1:${port}`;
     const app = new App(language, name, ringhouse, {
       PATH: process.env.PATH ?? "",
@@ -72,6 +82,9 @@ export class App {
       TEAMMATE_EMAIL: "ama@acme.example",
       TEAM_GROUP: "Support",
       BACKUP_URL: "",
+      TOOLS_PORT: String(toolsPort),
+      TOOLS_URL: "https://tools.acme.example",
+      RINGHOUSE_TOOLS_SECRET: TOOLS_SECRET,
       NODE_OPTIONS: `--expose-gc --import ${ROOT}typescript/tests/report-memory.ts`,
       ...lines.env,
     });

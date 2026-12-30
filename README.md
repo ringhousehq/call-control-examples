@@ -17,6 +17,7 @@ if (keys === "1") await call.ring({ to: [team] });
 | `outbound-reminders` | Calls customers to confirm an appointment |
 | `announcements` | Calls a list of people with one message |
 | `delivery-dispatch` | Connects a customer with their rider, then asks for a rating |
+| `food-orders` | An AI takes food orders, says where an order is, and changes or cancels one |
 | `stream-audio` | Sends and hears a call's live sound |
 
 ## Run one
@@ -41,6 +42,8 @@ You need a Ringhouse number, and Call Control turned on for your workspace.
    ```
 
 4. To take incoming calls, add a **Call Control** step with that address to your number's call flow, and publish.
+
+`food-orders` needs a second public address, for the AI's tools: see `TOOLS_URL` in `.env.example`.
 
 `outbound-reminders`, `announcements` and `delivery-dispatch` ring the phones in your `.env` as soon as they start. Calls are billed as usual.
 

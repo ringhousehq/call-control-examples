@@ -171,7 +171,8 @@ An unknown `id` is not an error: you get the default voice. So check it against 
 
 The AI calls your `url` while it talks. This is not an event: it has no signature, and `serve()` in the library answers it `401`. Give it its own small server on another port or address.
 
-- We POST flat JSON: the tool's own parameters, with `caller_number`, `called_number` and `call_id`, which is the event's `callId`.
+- We POST JSON: the tool's own parameters, with `caller_number`, `called_number` and `call_id`, which is the event's `callId`.
+- A parameter is text unless its `kind` says `number`, `boolean` or `list`. A list has `fields`, and each entry arrives as an object with those fields: `"items": [{ "dish": "Kelewele", "count": 2 }]`. A list cannot hold another list.
 - Check that the `X-Ringhouse-Secret` header matches the custom tools secret. A person copies it from the app.
 - Answer `200` with text or JSON of up to 2,000 characters. We wait 10 seconds at most, but be quick, since the caller is waiting too. The AI reads it and says it in its own words. On an error it is told that your system failed.
 

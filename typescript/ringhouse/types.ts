@@ -70,8 +70,12 @@ export type WebhookTool = {
   description: string;
   url: string;
   /** What the AI fills in. */
-  parameters?: { name: string; description: string; required?: boolean }[];
+  parameters?: ToolParameter[];
 };
+
+/** One value a tool takes: text unless it says otherwise. A list has entries, each with its own fields. */
+export type ToolParameter = ToolField | (Omit<ToolField, "kind"> & { kind: "list"; fields: ToolField[] });
+export type ToolField = { name: string; description: string; kind?: "string" | "number" | "boolean"; required?: boolean };
 
 export type PlaceCall = {
   to: string;

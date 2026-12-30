@@ -191,6 +191,39 @@ const assistant: Case[] = [
   },
 ].map((it) => ({ app: "ai-assistant", ...it }));
 
+const KITCHEN_AI = "ai: Welcome to Sam's Bistro, authentic Ghanaian cuisine. What would you like to order?";
+const KITCHEN_SORRY =
+  "say: Sorry, nobody in the kitchen can talk right now. Please call again in a few minutes.";
+const kitchen = { name: "The kitchen", to: [{ memberGroupId: "support" }] };
+
+const food: Case[] = [
+  {
+    name: "the AI takes their order",
+    script: inbound({ ais: ["finished"] }),
+    commands: ["answer", KITCHEN_AI, "hang_up"],
+  },
+  {
+    name: "it is too late to change, so they ask for the kitchen, who answer",
+    script: inbound({ ais: [{ transferTo: kitchen }], rings: [{ leavesAfterMs: 100 }] }),
+    commands: ["answer", KITCHEN_AI, "ring: support"],
+  },
+  {
+    name: "they ask for the kitchen, and nobody answers",
+    script: inbound({ ais: [{ transferTo: kitchen }], rings: ["no_answer"] }),
+    commands: ["answer", KITCHEN_AI, "ring: support", KITCHEN_SORRY, "hang_up"],
+  },
+  {
+    name: "the AI is refused, and the kitchen answers",
+    script: inbound({ ais: ["refused"], rings: [{ leavesAfterMs: 100 }] }),
+    commands: ["answer", KITCHEN_AI, "ring: support"],
+  },
+  {
+    name: "the AI cannot be reached, and nobody answers",
+    script: inbound({ ais: ["failed"], rings: ["no_answer"] }),
+    commands: ["answer", KITCHEN_AI, "ring: support", KITCHEN_SORRY, "hang_up"],
+  },
+].map((it) => ({ app: "food-orders", ...it }));
+
 const QUESTION =
   "gather: Hello Kofi, this is Acme. Your appointment is tomorrow at 10 in the morning. Press 1 to confirm it, or 2 to talk to someone.";
 const metadata = { name: "Kofi", time: "tomorrow at 10 in the morning" };
@@ -243,6 +276,7 @@ export const CASES: Case[] = [
   ...delivery,
   ...support,
   ...assistant,
+  ...food,
   ...reminders,
   ...announcements,
 ];
